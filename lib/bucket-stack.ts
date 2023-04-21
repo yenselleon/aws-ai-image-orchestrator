@@ -2,8 +2,7 @@ import {
   aws_s3 as s3,
   Stack,
   StackProps,
-  RemovalPolicy,
-  Duration
+  RemovalPolicy
 } from 'aws-cdk-lib';
 import { Construct } from 'constructs';
 
@@ -12,7 +11,7 @@ export class BucketStack extends Stack {
   constructor(scope: Construct, id: string, props: StackProps, suffixDeveloper: string = "") {
     super(scope, id, props);
 
-    /*Private Bucket*/
+    /*Private Buckets*/
     new s3.Bucket(this, `des-data${suffixDeveloper}`, {
       bucketName: `des-data-${Stack.of(this).account}-${Stack.of(this).region}${suffixDeveloper}`,
       publicReadAccess: false,
