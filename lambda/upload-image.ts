@@ -13,6 +13,7 @@ exports.handler =async (event:any) => {
         };
       
         //  await S3.putObject(params).promise();  guardar imagen en bucket 
+
       
         const imageUrl = `https://${process.env.BUCKET_NAME}.s3.amazonaws.com/${params.Key}`;  // link para retornar imagen 
       
