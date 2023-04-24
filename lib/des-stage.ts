@@ -12,9 +12,9 @@ export class DesStage extends Stage {
 
 	constructor(scope: Construct, id: string, props: DesStageProps) {
 		super(scope, id, props);
-    
-    const bucketImagesName = `des-images-${props.env?.account}-${props.env?.region}`;
-    const bucketDataName = `des-data-${props.env?.account}-${props.env?.region}`;
+
+    const bucketImagesName = `des-images-initium`;
+    const bucketDataName = `des-data-initium`;
 
     const { branch = "develop" } = props
 
