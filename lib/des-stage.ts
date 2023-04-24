@@ -1,7 +1,7 @@
 import { Stack, Stage, StageProps } from "aws-cdk-lib";
 import { Construct } from 'constructs';
 import { BucketStack } from './bucket-stack';
-import { UploadImageStack } from "./upload-image-stack";
+import { ServerlessStack } from "./serverless-stack";
 
 interface DesStageProps extends StageProps {
   branch: string
@@ -12,6 +12,8 @@ export class DesStage extends Stage {
 
 	constructor(scope: Construct, id: string, props: DesStageProps) {
 		super(scope, id, props);
+    const bucketImagesName = `des-images-${Stack.of(this).account}-${Stack.of(this).region}`;
+    const bucketDataName = `des-data-${Stack.of(this).account}-${Stack.of(this).region}`;
 
     const { branch = "develop" } = props
 
@@ -19,9 +21,9 @@ export class DesStage extends Stage {
 
     const isDevBranch = branch.includes("develop")
 
-    const bucketStack = new BucketStack(this, `BucketStack`, { tags: { ...commonTags, stack: "BucketStack" }});
+    new BucketStack(this, `BucketStack`, { tags: { ...commonTags, stack: "BucketStack" }, bucketImagesName, bucketDataName});
      
-    // const uploadImageStack = new UploadImageStack(this, 'UploadImageStack')
+    new ServerlessStack(this, 'ServerlessStack', {bucketImagesName:bucketImagesName})
 
   }
 }

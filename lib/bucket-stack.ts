@@ -6,14 +6,19 @@ import {
 } from 'aws-cdk-lib';
 import { Construct } from 'constructs';
 
+interface BucketStackProps extends StackProps {
+  bucketImagesName: string,
+  bucketDataName: string
+}
+
 export class BucketStack extends Stack {
   public readonly publicBucket: s3.Bucket
-  constructor(scope: Construct, id: string, props: StackProps, suffixDeveloper: string = "") {
+  constructor(scope: Construct, id: string, props: BucketStackProps, suffixDeveloper: string = "") {
     super(scope, id, props);
 
     /*Private Buckets*/
-    new s3.Bucket(this, `des-data${suffixDeveloper}`, {
-      bucketName: `des-data-${Stack.of(this).account}-${Stack.of(this).region}${suffixDeveloper}`,
+    new s3.Bucket(this, props.bucketDataName, {
+      bucketName: props.bucketDataName,
       publicReadAccess: false,
       blockPublicAccess: s3.BlockPublicAccess.BLOCK_ALL,
       encryption: s3.BucketEncryption.S3_MANAGED,
@@ -21,8 +26,8 @@ export class BucketStack extends Stack {
       removalPolicy: RemovalPolicy.RETAIN
     });
 
-    new s3.Bucket(this, `des-images${suffixDeveloper}`, {
-      bucketName: `des-images-${Stack.of(this).account}-${Stack.of(this).region}${suffixDeveloper}`,
+    new s3.Bucket(this, props.bucketImagesName, {
+      bucketName: props.bucketImagesName,
       publicReadAccess: false,
       blockPublicAccess: s3.BlockPublicAccess.BLOCK_ALL,
       encryption: s3.BucketEncryption.S3_MANAGED,
