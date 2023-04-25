@@ -1,21 +1,21 @@
 
-import * as s3 from 'aws-cdk-lib/aws-s3';
-
-exports.handler =async (event:any) => {
+const AWS = require('aws-sdk');
+const S3 = new AWS.S3();
+exports.handler =async (event) => {
    
     try {
         const fileContent = Buffer.from(event.body, 'base64');
 
         const params = {
-        //   Bucket: process.env.BUCKET_NAME, Pasar el nombre del bucket de imagenes 
+          Bucket: process.env.bucketImagesName , // Pasar el nombre del bucket de imagenes 
           Key: `${Date.now()}.jpg`, // Genera un nombre de archivo único
           Body: fileContent,
         };
       
-        //  await S3.putObject(params).promise();  guardar imagen en bucket 
+         await S3.putObject(params).promise();  // guardar imagen en bucket 
 
       
-        const imageUrl = `https://${process.env.BUCKET_NAME}.s3.amazonaws.com/${params.Key}`;  // link para retornar imagen 
+        const imageUrl = `https://${process.env.bucketImagesName}.s3.amazonaws.com/${params.Key}`;  // link para retornar imagen 
       
         const response = {
           statusCode: 200,
