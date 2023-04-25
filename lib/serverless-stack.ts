@@ -1,6 +1,6 @@
 import * as cdk from 'aws-cdk-lib';
 import * as lambda from 'aws-cdk-lib/aws-lambda';
-import * as apigw from 'aws-cdk-lib/aws-apigateway';
+import * as apigateway from 'aws-cdk-lib/aws-apigateway';
 import { Construct } from 'constructs';
 
 
@@ -21,10 +21,11 @@ export class ServerlessStack extends cdk.Stack {
       }
     });
 
+    const api = new apigateway.RestApi(this, 'des-api');
 
-    new apigw.LambdaRestApi(this, 'Endpoint', {
-      handler: uploadimage
-    });
+    const resource = api.root.addResource('upload-image');
+
+    resource.addMethod('POST', new apigateway.LambdaIntegration(uploadimage));
 
   }
 }
