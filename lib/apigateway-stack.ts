@@ -44,8 +44,8 @@ export class ApiGatewayStack extends cdk.Stack {
 
     executeRole.addToPolicy(
       new iam.PolicyStatement({
-        resources: [bucket.bucketArn],
         actions: ['s3:PutObject'],
+       resources: [`${bucket.bucketArn}/*`],
       })
     );
 
@@ -90,6 +90,7 @@ export class ApiGatewayStack extends cdk.Stack {
             statusCode: "200",
             responseParameters: {
               "method.response.header.Content-Type": true,
+              'method.response.header.Access-Control-Allow-Origin': true
             },
           },
         ],
