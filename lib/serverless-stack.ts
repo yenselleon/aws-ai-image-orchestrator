@@ -12,27 +12,16 @@ interface ServerlessStackProps extends cdk.StackProps {
 export class ServerlessStack extends cdk.Stack {
   constructor(scope: Construct, id: string, props: ServerlessStackProps) {
     super(scope, id, props);
-    
-    //crea rol
-    const lambdaRole = new iam.Role(this, 'LambdaRole', {
-      assumedBy: new iam.ServicePrincipal('lambda.amazonaws.com'),
-    });
+  
 
-    //crea politica para agregar en el bucket una imagen 
+    const bucket =  s3.Bucket.fromBucketName(this, 'ImageBucket', props.bucketImagesName);
+
     const s3Policy = new iam.PolicyStatement({
-      effect: iam.Effect.ALLOW,
       actions: ['s3:PutObject'],
-      resources: [new s3.Bucket(this, 'ImageBucket', {
-        bucketName: props.bucketImagesName,
-      }).arnForObjects('*')],
+      resources: [`${bucket.bucketArn}/*`],
     });
 
-    //Agregar la politica al rol 
-    lambdaRole.addToPolicy(s3Policy);
-
-
-
-    const uploadimage = new lambda.Function(this, 'UploadImageHandler', {
+    const uploadiImageLambda = new lambda.Function(this, 'UploadImageHandler', {
       runtime: lambda.Runtime.NODEJS_14_X,    // execution environment
       code: lambda.Code.fromAsset('lambda'),  // code loaded from "lambda" directory
       handler: 'upload-image.handler',         // file is "upload-image", function is "handler"
@@ -41,16 +30,14 @@ export class ServerlessStack extends cdk.Stack {
       }
     });
 
+
+    uploadiImageLambda.addToRolePolicy(s3Policy)
+
     const api = new apigateway.RestApi(this, 'des-api');
 
     const resource = api.root.addResource('upload-image');
 
-    resource.addMethod('POST', new apigateway.LambdaIntegration(uploadimage));
-
-    //Agrega el rol a la lambda 
-    new s3.Bucket(this, 'ImageBucketPolicy', {
-      bucketName: props.bucketImagesName,
-    }).grantReadWrite(uploadimage);
+    resource.addMethod('POST', new apigateway.LambdaIntegration(uploadiImageLambda));
 
   }
 }
