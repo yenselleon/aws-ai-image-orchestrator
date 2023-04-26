@@ -24,7 +24,18 @@ export class DesStage extends Stage {
 
     new BucketStack(this, `BucketStack`, { tags: { ...commonTags, stack: "BucketStack" }, bucketImagesName, bucketDataName});
      
-    new ServerlessStack(this, 'ServerlessStack', {bucketImagesName:bucketImagesName})
+    new ServerlessStack(this, 'ServerlessStack', 
+      {
+        bucketImagesName:bucketImagesName,
+        bucketDataName:bucketDataName
+      }
+    )
 
+    new ServerlessStack(this, 'ServerlessStackDaquino', 
+      {
+        bucketImagesName:bucketImagesName,
+        bucketDataName:bucketDataName
+      }
+    )
   }
 }
