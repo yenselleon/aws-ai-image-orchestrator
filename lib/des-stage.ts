@@ -35,7 +35,8 @@ export class DesStage extends Stage {
       {
         bucketImagesName:bucketImagesName,
         bucketDataName:bucketDataName
-      }
+      },
+      "-daquino"
     )
   }
 }
