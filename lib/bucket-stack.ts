@@ -17,8 +17,8 @@ export class BucketStack extends Stack {
     super(scope, id, props);
 
     /*Private Buckets*/
-    new s3.Bucket(this, props.bucketDataName, {
-      bucketName: props.bucketDataName,
+    new s3.Bucket(this, `${props.bucketDataName}${suffixDeveloper}`, {
+      bucketName: `${props.bucketDataName}${suffixDeveloper}`,
       publicReadAccess: false,
       blockPublicAccess: s3.BlockPublicAccess.BLOCK_ALL,
       encryption: s3.BucketEncryption.S3_MANAGED,
@@ -26,8 +26,8 @@ export class BucketStack extends Stack {
       removalPolicy: RemovalPolicy.RETAIN
     });
 
-    new s3.Bucket(this, props.bucketImagesName, {
-      bucketName: props.bucketImagesName,
+    new s3.Bucket(this, `${props.bucketImagesName}${suffixDeveloper}`, {
+      bucketName: `${props.bucketImagesName}${suffixDeveloper}`,
       publicReadAccess: false,
       blockPublicAccess: s3.BlockPublicAccess.BLOCK_ALL,
       encryption: s3.BucketEncryption.S3_MANAGED,
