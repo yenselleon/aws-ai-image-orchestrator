@@ -22,6 +22,7 @@ exports.handler =async (event) => {
           body: JSON.stringify({
             message: 'La imagen ha sido cargada correctamente',
             imageUrl,
+            description: params.Body
           }),
         };
         return response;
