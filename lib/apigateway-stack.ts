@@ -26,9 +26,8 @@ export class ApiGatewayStack extends cdk.Stack {
   }
 
   private createBucketForAssets(bucketName: string) {
-    return new s3.Bucket(this, "static-assets-bucket", {
-      bucketName: bucketName,
-    });
+    return s3.Bucket.fromBucketName(this, 'ImageBucket', bucketName);
+   
   }
 
   private createAPIGateway() {
