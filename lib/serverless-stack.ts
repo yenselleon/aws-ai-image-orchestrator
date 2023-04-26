@@ -31,7 +31,7 @@ export class ServerlessStack extends cdk.Stack {
     });
 
 
-    uploadiImageLambda.addToRolePolicy(s3Policy)
+    uploadiImageLambda.addToRolePolicy(s3Policy);
 
     const api = new apigateway.RestApi(this, 'des-api');
 
