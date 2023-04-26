@@ -48,7 +48,7 @@ export class ServerlessStack extends cdk.Stack {
     resource.addMethod('POST', new apigateway.LambdaIntegration(uploadimage));
 
     //Agrega el rol a la lambda 
-    new s3.Bucket(this, 'ImageBucket', {
+    new s3.Bucket(this, 'ImageBucketPolicy', {
       bucketName: props.bucketImagesName,
     }).grantReadWrite(uploadimage);
 
