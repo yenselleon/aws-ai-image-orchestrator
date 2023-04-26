@@ -2,6 +2,7 @@ import { Stack, Stage, StageProps } from "aws-cdk-lib";
 import { Construct } from 'constructs';
 import { BucketStack } from './bucket-stack';
 import { ServerlessStack } from "./serverless-stack";
+import { ApiGatewayStack } from "./apigateway-stack";
 
 interface DesStageProps extends StageProps {
   branch: string
@@ -25,6 +26,8 @@ export class DesStage extends Stage {
     new BucketStack(this, `BucketStack`, { tags: { ...commonTags, stack: "BucketStack" }, bucketImagesName, bucketDataName});
      
     new ServerlessStack(this, 'ServerlessStack', {bucketImagesName:bucketImagesName})
+    
+    new ApiGatewayStack(this,'ApiGatewayStack', {bucketImagesName:bucketImagesName}, '-gojeda')
 
   }
 }
