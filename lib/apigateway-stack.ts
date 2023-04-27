@@ -35,16 +35,8 @@ export class ApiGatewayStack extends cdk.Stack {
       restApiName: "Api para proyecto DES",
       binaryMediaTypes:["image/*"],
       defaultCorsPreflightOptions: {
-        allowHeaders: [
-          'Content-Type',
-          'X-Amz-Date',
-          'Authorization',
-          'X-Api-Key',
-        ],
-        allowMethods: [ 'PUT'],
-        allowCredentials: true,
-        allowOrigins: ["*"],
-      },
+        allowOrigins: apigateway.Cors.ALL_ORIGINS
+      }
       
     });
   }
