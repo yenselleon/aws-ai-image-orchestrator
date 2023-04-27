@@ -4,6 +4,7 @@ import { Construct } from 'constructs';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import * as s3 from 'aws-cdk-lib/aws-s3';
 
+
 interface ApiGatewayStackProps extends cdk.StackProps {
   bucketImagesName: string
 }
@@ -35,9 +36,16 @@ export class ApiGatewayStack extends cdk.Stack {
       restApiName: "Api para proyecto DES",
       binaryMediaTypes:["image/*"],
       defaultCorsPreflightOptions: {
-        allowOrigins: apigateway.Cors.ALL_ORIGINS
-      }
-      
+        allowHeaders: [
+          'Content-Type',
+          'X-Amz-Date',
+          'Authorization',
+          'X-Api-Key',
+        ],
+        allowMethods: ['OPTIONS', 'GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
+        allowCredentials: true,
+        allowOrigins: apigateway.Cors.ALL_ORIGINS,
+      },
     });
   }
 
@@ -67,9 +75,14 @@ export class ApiGatewayStack extends cdk.Stack {
         integrationResponses: [
           {
             statusCode: "200",
+            responseParameters:{
+              "method.response.header.Access-Control-Allow-Headers" : "'Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token'",
+              "method.response.header.Access-Control-Allow-Origin" : "'*'",
+              "method.response.header.Access-Control-Allow-Methods" : "'POST,GET,OPTIONS,PUT'"
+            }
           },
         ],
-
+        
         requestParameters: {
           "integration.request.path.folder": "method.request.path.folder",
           "integration.request.path.key": "method.request.path.key",
