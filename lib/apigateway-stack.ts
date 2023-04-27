@@ -72,14 +72,7 @@ export class ApiGatewayStack extends cdk.Stack {
           "integration.request.path.folder": "method.request.path.folder",
           "integration.request.path.key": "method.request.path.key",
         },
-        requestTemplates: {
-            'application/json': `{
-              "Bucket": "${assetsBucket.bucketName}",
-              "Key": "$input.path('$.fileName')",
-              "Body": "$util.base64Decode($input.body)",
-              "ContentType": "$input.params().header.get('Content-Type')",
-            }`
-          }
+       
       },
     });
   }
@@ -96,11 +89,7 @@ export class ApiGatewayStack extends cdk.Stack {
         methodResponses: [
           {
             statusCode: "200",
-            responseParameters: {
-              "method.response.header.Content-Type": true,
-              'method.response.header.Access-Control-Allow-Origin': true
-            },
-          },
+         },
         ],
         requestParameters: {
           "method.request.path.folder": true,
