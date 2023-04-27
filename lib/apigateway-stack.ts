@@ -63,9 +63,6 @@ export class ApiGatewayStack extends cdk.Stack {
         integrationResponses: [
           {
             statusCode: "200",
-            responseParameters: {
-              "method.response.header.Content-Type": "integration.response.header.Content-Type",
-            },
           },
         ],
 
