@@ -44,7 +44,7 @@ export class ApiGatewayStack extends cdk.Stack {
         ],
         allowMethods: ['OPTIONS', 'GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
         allowCredentials: true,
-        allowOrigins: apigateway.Cors.ALL_ORIGINS,
+        allowOrigins: ['*'],
       },
     });
   }
