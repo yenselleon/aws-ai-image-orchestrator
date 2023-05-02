@@ -19,7 +19,7 @@ export class ServerlessStack extends cdk.Stack {
     const awswrangle_layer = lambda.LayerVersion.fromLayerVersionArn(
       this,
       `awsdatawrangler${suffixDeveloper}`,
-      "arn:aws:lambda:us-east-1:336392948345:layer:AWSDataWrangler-Python39:5"
+      "arn:aws:lambda:eu-west-1:336392948345:layer:AWSDataWrangler-Python39:5"
     );
     /** End Layers **/
 
@@ -68,7 +68,8 @@ export class ServerlessStack extends cdk.Stack {
       effect: iam.Effect.ALLOW,
       actions: [
           "s3:ListBucket",
-          "s3:PutObject"
+          "s3:PutObject",
+          "s3:DeleteObject"
           //"s3:GetObject"
       ],
       resources: [
@@ -77,7 +78,22 @@ export class ServerlessStack extends cdk.Stack {
       ]
     });
 
+    const glue_inline_policy_data_put = new iam.PolicyStatement({
+      effect: iam.Effect.ALLOW,
+      actions: [
+          "glue:GetTable",
+          "glue:CreateTable",
+          "glue:BatchCreatePartition"
+      ],
+      resources: [
+        `arn:aws:glue:${cdk.Stack.of(this).region}:${cdk.Stack.of(this).account}:catalog`,
+        `arn:aws:glue:${cdk.Stack.of(this).region}:${cdk.Stack.of(this).account}:database/des`,
+        `arn:aws:glue:${cdk.Stack.of(this).region}:${cdk.Stack.of(this).account}:database/des/*`
+      ]
+    });
+
     lambdaProcessDataRole.addToPolicy(s3_inline_policy_data_put);
+    lambdaProcessDataRole.addToPolicy(glue_inline_policy_data_put);
 
 
     new lambda.Function(this, `ProcessDataDesHandler${suffixDeveloper}`, {
@@ -86,7 +102,15 @@ export class ServerlessStack extends cdk.Stack {
       code: lambda.Code.fromAsset('lambda/data'),
       handler: 'lambda_function.lambda_handler',
       role: lambdaProcessDataRole,
-      layers:[awswrangle_layer]
+      layers:[awswrangle_layer],
+      memorySize: 256,
+      timeout: cdk.Duration.minutes(1),
+      environment:{
+        "GLUE_DATABASE": "des",
+        "GLUE_TABLE": "test_data",
+        "DESTINATION_BUCKET": props.bucketDataName,
+        "DESTINATION_PREFIX": "test_data"
+      }
     });
     /* End Lambda Process Data */
 

@@ -31,12 +31,5 @@ export class DesStage extends Stage {
       }
     )
 
-    new ServerlessStack(this, 'ServerlessStackDaquino', 
-      {
-        bucketImagesName:bucketImagesName,
-        bucketDataName:bucketDataName
-      },
-      "-daquino"
-    )
   }
 }
