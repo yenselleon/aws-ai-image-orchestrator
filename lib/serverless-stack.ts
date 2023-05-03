@@ -5,6 +5,8 @@ import { Construct } from 'constructs';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import * as s3 from 'aws-cdk-lib/aws-s3';
 
+
+
 interface ServerlessStackProps extends cdk.StackProps {
   bucketImagesName: string
 }
@@ -20,7 +22,7 @@ export class ServerlessStack extends cdk.Stack {
       actions: ['s3:PutObject'],
       resources: [`${bucket.bucketArn}/*`],
     });
-
+    
     const uploadiImageLambda = new lambda.Function(this, 'UploadImageHandler', {
       runtime: lambda.Runtime.NODEJS_14_X,    // execution environment
       code: lambda.Code.fromAsset('lambda'),  // code loaded from "lambda" directory
@@ -30,7 +32,7 @@ export class ServerlessStack extends cdk.Stack {
       }
     });
 
-
+    
     uploadiImageLambda.addToRolePolicy(s3Policy);
 
     const api = new apigateway.RestApi(this, 'des-api');
@@ -38,6 +40,20 @@ export class ServerlessStack extends cdk.Stack {
     const resource = api.root.addResource('upload-image');
 
     resource.addMethod('POST', new apigateway.LambdaIntegration(uploadiImageLambda));
+
+
+    /*////////////
+      LAMBDA process image with rekognition
+    ////////////*/
+
+    const imageProcessLambda = new lambda.Function(this, 'ProcessImageRekognitionFaceDetection', {
+      runtime: lambda.Runtime.NODEJS_14_X,    // execution environment
+      code: lambda.Code.fromAsset('lambda'),  // code loaded from "lambda" directory
+      handler: 'process-image-rekognition.handler',         // file is "upload-image", function is "handler"
+      environment: {
+        BUCKET_IMAGES_NAME: props.bucketImagesName
+      }
+    })
 
   }
 }
