@@ -7,6 +7,8 @@ import * as s3 from 'aws-cdk-lib/aws-s3';
 import * as sfn from 'aws-cdk-lib/aws-stepfunctions';
 import * as tasks from 'aws-cdk-lib/aws-stepfunctions-tasks';
 
+
+
 interface ServerlessStackProps extends cdk.StackProps {
   bucketImagesName: string,
   bucketDataName: string
@@ -26,9 +28,10 @@ export class ServerlessStack extends cdk.Stack {
     /** End Layers **/
     
     /* Data Process Lambda */
+    const lambdaProcessRekognition = this.createLambdaRekognitionProcess(props, suffixDeveloper);
     const lambdaProcessData = this.createLambdaDataProcess(props, awswrangle_layer, suffixDeveloper);
 
-    this.stateMachineDes(suffixDeveloper, lambdaProcessData);
+    this.stateMachineDes(suffixDeveloper, lambdaProcessRekognition, lambdaProcessData);
     this.stateMachineDesTest(suffixDeveloper);
 
     const bucket =  s3.Bucket.fromBucketName(this, `ImageBucket${suffixDeveloper}`, props.bucketImagesName);
@@ -47,7 +50,7 @@ export class ServerlessStack extends cdk.Stack {
       }
     });
 
-
+    
     uploadiImageLambda.addToRolePolicy(s3Policy);
 
     const api = new apigateway.RestApi(this, 'des-api',
@@ -125,10 +128,60 @@ export class ServerlessStack extends cdk.Stack {
       }
     });
     /* End Lambda Process Data */
+
   }
 
+  private createLambdaRekognitionProcess(props: ServerlessStackProps, suffixDeveloper: string){
+    /* 
+      //////////////////////////////////////
+      Star Lambda Process Image Rekognition 
+      /////////////////////////////////////
+    */
 
-  private stateMachineDes(suffixDeveloper: string, lambdaProcessData: lambda.Function) {
+      const lambdaImageProcessRekognitionRole = new iam.Role(this, `lambda-role-process-rekognition-des-handler${suffixDeveloper}`, {
+        assumedBy: new iam.ServicePrincipal('lambda.amazonaws.com'),
+        roleName: `lambda-role-process-rekognition-des${suffixDeveloper}`,
+        description: 'Rol para función lambda para inicializar la deteccion de rostros con rekognition',
+        managedPolicies:[
+          iam.ManagedPolicy.fromAwsManagedPolicyName('AmazonRekognitionReadOnlyAccess')
+        ]
+      });
+  
+      const rekognition_process_image_policy = new iam.PolicyStatement({
+        effect: iam.Effect.ALLOW,
+        actions: [
+            "rekognition:DetectFaces",
+            "s3:Get",
+            "s3-object-lambda:Get*",
+            "s3-object-lambda:List*",
+        ],
+        resources: [
+          `arn:aws:s3:::${props.bucketImagesName}`,
+        ]
+      });
+  
+      lambdaImageProcessRekognitionRole.addToPolicy(rekognition_process_image_policy);
+  
+      return new lambda.Function(this, `ProcessRekognitionDesHandler${suffixDeveloper}`, {
+        functionName: `ProcessRekognitionDes${suffixDeveloper}`,
+        runtime: lambda.Runtime.NODEJS_18_X,    // execution environment
+        code: lambda.Code.fromAsset('lambda/rekognition'),  // code loaded from "lambda" directory
+        handler: 'process-image-rekognition.handler',         // file is "upload-image", function is "handler"
+        role: lambdaImageProcessRekognitionRole,
+        environment: {
+          BUCKET_IMAGES_NAME: props.bucketImagesName
+        }
+      });
+  
+      /*
+        ////////////////////////////////// 
+        End Lambda Process Image Rekognition 
+        /////////////////////////////////
+      */
+
+  }
+
+  private stateMachineDes(suffixDeveloper: string, lambdaProcessRekognition: lambda.Function, lambdaProcessData: lambda.Function) {
     const stateMachineRole = new iam.Role(this, `state-machine-role-des-handler-${suffixDeveloper}`, {
         assumedBy: new iam.ServicePrincipal('states.amazonaws.com'),
         roleName: `statemachine-role-des-handler-${suffixDeveloper}`,
@@ -141,8 +194,11 @@ export class ServerlessStack extends cdk.Stack {
       time: sfn.WaitTime.duration(cdk.Duration.minutes(1))
     });
 
-    const waitProcessImage = new sfn.Wait(this, 'Procesando imagen', {
-      time: sfn.WaitTime.duration(cdk.Duration.minutes(1))
+    const waitProcessImage = new tasks.LambdaInvoke(this,`Procesando imagen`, {
+      lambdaFunction: lambdaProcessRekognition,
+      inputPath: "$",
+      outputPath: "$",
+      resultPath: "$",   
     });
 
     const waitProcessData = new tasks.LambdaInvoke(this,`Procesando datos`, {
@@ -150,7 +206,7 @@ export class ServerlessStack extends cdk.Stack {
       inputPath: "$",
       outputPath: "$",
       resultPath: "$",   
-  });
+    });
 
     const waitConvertImage = new sfn.Wait(this, 'Convirtiendo imagen', {
       time: sfn.WaitTime.duration(cdk.Duration.minutes(1))
