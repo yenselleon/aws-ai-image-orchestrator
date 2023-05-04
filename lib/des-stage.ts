@@ -30,9 +30,17 @@ export class DesStage extends Stage {
         bucketImagesName:bucketImagesName,
         bucketDataName:bucketDataName
       }
-    )
+    );
     
-    new ApiGatewayStack(this,'ApiGatewayStack', {bucketImagesName:bucketImagesName}, '-gojeda')
+    new ApiGatewayStack(this,'ApiGatewayStack', {bucketImagesName:bucketImagesName}, '-gojeda');
+
+    new ServerlessStack(this, 'ServerlessStackDaquino', 
+      {
+        bucketImagesName:bucketImagesName,
+        bucketDataName:bucketDataName
+      },
+      '-daquino'
+    )
 
   }
 }

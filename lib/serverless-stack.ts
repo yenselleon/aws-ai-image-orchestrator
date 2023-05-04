@@ -4,6 +4,7 @@ import * as apigateway from 'aws-cdk-lib/aws-apigateway';
 import { Construct } from 'constructs';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import * as s3 from 'aws-cdk-lib/aws-s3';
+import * as sfn from 'aws-cdk-lib/aws-stepfunctions';
 
 interface ServerlessStackProps extends cdk.StackProps {
   bucketImagesName: string,
@@ -22,6 +23,11 @@ export class ServerlessStack extends cdk.Stack {
       "arn:aws:lambda:eu-west-1:336392948345:layer:AWSDataWrangler-Python39:5"
     );
     /** End Layers **/
+    
+    /* Data Process Lambda */
+    this.createLambdaDataProcess(props, awswrangle_layer, suffixDeveloper);
+
+    this.stateMachineDes(suffixDeveloper);
 
     const bucket =  s3.Bucket.fromBucketName(this, `ImageBucket${suffixDeveloper}`, props.bucketImagesName);
 
@@ -52,6 +58,11 @@ export class ServerlessStack extends cdk.Stack {
     resource.addMethod('POST', new apigateway.LambdaIntegration(uploadiImageLambda));
 
     
+
+  }
+
+
+  private createLambdaDataProcess(props: ServerlessStackProps, awswrangle_layer: lambda.ILayerVersion, suffixDeveloper: string) {
     /* Star Lambda Process Data */
 
     // The objetive for this lambda is process data result 
@@ -70,7 +81,6 @@ export class ServerlessStack extends cdk.Stack {
           "s3:ListBucket",
           "s3:PutObject",
           "s3:DeleteObject"
-          //"s3:GetObject"
       ],
       resources: [
         `arn:aws:s3:::${props.bucketDataName}`,
@@ -96,7 +106,7 @@ export class ServerlessStack extends cdk.Stack {
     lambdaProcessDataRole.addToPolicy(glue_inline_policy_data_put);
 
 
-    new lambda.Function(this, `ProcessDataDesHandler${suffixDeveloper}`, {
+    return new lambda.Function(this, `ProcessDataDesHandler${suffixDeveloper}`, {
       functionName: `ProcessDataDes${suffixDeveloper}`,
       runtime: lambda.Runtime.PYTHON_3_9,
       code: lambda.Code.fromAsset('lambda/data'),
@@ -113,6 +123,45 @@ export class ServerlessStack extends cdk.Stack {
       }
     });
     /* End Lambda Process Data */
-
   }
+
+
+  private stateMachineDes(suffixDeveloper: string) {
+    const stateMachineRole = new iam.Role(this, `state-machine-role-des-handler-${suffixDeveloper}`, {
+        assumedBy: new iam.ServicePrincipal('states.amazonaws.com'),
+        roleName: `statemachine-role-des-handler-${suffixDeveloper}`
+        // managedPolicies: [
+        //     iam.ManagedPolicy.fromAwsManagedPolicyName('AWSLambda_FullAccess'),
+        //     iam.ManagedPolicy.fromAwsManagedPolicyName('AmazonSSMFullAccess')
+        // ]
+    });
+
+    const waitImagen = new sfn.Wait(this, 'Subiendo imagen', {
+      time: sfn.WaitTime.duration(cdk.Duration.minutes(1))
+    });
+
+    const waitProcessImage = new sfn.Wait(this, 'Procesando imagen', {
+      time: sfn.WaitTime.duration(cdk.Duration.minutes(1))
+    });
+
+    const waitProcessData = new sfn.Wait(this, 'Procesando datos', {
+      time: sfn.WaitTime.duration(cdk.Duration.minutes(1))
+    });
+
+    const waitConvertImage = new sfn.Wait(this, 'Convirtiendo imagen', {
+      time: sfn.WaitTime.duration(cdk.Duration.minutes(1))
+    });
+    
+
+    new sfn.StateMachine(this, `state-machine-des${suffixDeveloper}`, {
+      stateMachineType: sfn.StateMachineType.STANDARD,
+      stateMachineName: `state-machine-des${suffixDeveloper}`,
+      role: stateMachineRole,
+      definition: waitImagen
+      .next(waitProcessImage)
+      .next(waitProcessData)
+      .next(waitConvertImage)
+    });
+}
+
 }
