@@ -5,6 +5,7 @@ import { Construct } from 'constructs';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import * as s3 from 'aws-cdk-lib/aws-s3';
 import * as sfn from 'aws-cdk-lib/aws-stepfunctions';
+import * as tasks from 'aws-cdk-lib/aws-stepfunctions-tasks';
 
 interface ServerlessStackProps extends cdk.StackProps {
   bucketImagesName: string,
@@ -25,9 +26,10 @@ export class ServerlessStack extends cdk.Stack {
     /** End Layers **/
     
     /* Data Process Lambda */
-    this.createLambdaDataProcess(props, awswrangle_layer, suffixDeveloper);
+    const lambdaProcessData = this.createLambdaDataProcess(props, awswrangle_layer, suffixDeveloper);
 
-    this.stateMachineDes(suffixDeveloper);
+    this.stateMachineDes(suffixDeveloper, lambdaProcessData);
+    this.stateMachineDesTest(suffixDeveloper);
 
     const bucket =  s3.Bucket.fromBucketName(this, `ImageBucket${suffixDeveloper}`, props.bucketImagesName);
 
@@ -126,14 +128,51 @@ export class ServerlessStack extends cdk.Stack {
   }
 
 
-  private stateMachineDes(suffixDeveloper: string) {
+  private stateMachineDes(suffixDeveloper: string, lambdaProcessData: lambda.Function) {
     const stateMachineRole = new iam.Role(this, `state-machine-role-des-handler-${suffixDeveloper}`, {
         assumedBy: new iam.ServicePrincipal('states.amazonaws.com'),
-        roleName: `statemachine-role-des-handler-${suffixDeveloper}`
-        // managedPolicies: [
-        //     iam.ManagedPolicy.fromAwsManagedPolicyName('AWSLambda_FullAccess'),
-        //     iam.ManagedPolicy.fromAwsManagedPolicyName('AmazonSSMFullAccess')
-        // ]
+        roleName: `statemachine-role-des-handler-${suffixDeveloper}`,
+        managedPolicies: [
+            iam.ManagedPolicy.fromAwsManagedPolicyName('AWSLambda_FullAccess')
+        ]
+    });
+
+    const waitImagen = new sfn.Wait(this, 'Subiendo imagen', {
+      time: sfn.WaitTime.duration(cdk.Duration.minutes(1))
+    });
+
+    const waitProcessImage = new sfn.Wait(this, 'Procesando imagen', {
+      time: sfn.WaitTime.duration(cdk.Duration.minutes(1))
+    });
+
+    const waitProcessData = new tasks.LambdaInvoke(this,`Procesando datos`, {
+      lambdaFunction: lambdaProcessData,
+      inputPath: "$",
+      outputPath: "$",
+      resultPath: "$",   
+  });
+
+    const waitConvertImage = new sfn.Wait(this, 'Convirtiendo imagen', {
+      time: sfn.WaitTime.duration(cdk.Duration.minutes(1))
+    });
+    
+
+    new sfn.StateMachine(this, `state-machine-des${suffixDeveloper}`, {
+      stateMachineType: sfn.StateMachineType.STANDARD,
+      stateMachineName: `state-machine-des${suffixDeveloper}`,
+      role: stateMachineRole,
+      definition: waitImagen
+      .next(waitProcessImage)
+      .next(waitProcessData)
+      .next(waitConvertImage)
+    });  
+  }
+
+
+  private stateMachineDesTest(suffixDeveloper: string) {
+    const stateMachineRole = new iam.Role(this, `state-machine-role-des-test-handler-${suffixDeveloper}`, {
+        assumedBy: new iam.ServicePrincipal('states.amazonaws.com'),
+        roleName: `statemachine-role-des-test-handler-${suffixDeveloper}`
     });
 
     const waitImagen = new sfn.Wait(this, 'Subiendo imagen', {
@@ -153,15 +192,15 @@ export class ServerlessStack extends cdk.Stack {
     });
     
 
-    new sfn.StateMachine(this, `state-machine-des${suffixDeveloper}`, {
+    new sfn.StateMachine(this, `state-machine-des-test${suffixDeveloper}`, {
       stateMachineType: sfn.StateMachineType.STANDARD,
-      stateMachineName: `state-machine-des${suffixDeveloper}`,
+      stateMachineName: `state-machine-des-test${suffixDeveloper}`,
       role: stateMachineRole,
       definition: waitImagen
       .next(waitProcessImage)
       .next(waitProcessData)
       .next(waitConvertImage)
-    });
-}
+    });  
+  }
 
 }
