@@ -163,7 +163,7 @@ export class ServerlessStack extends cdk.Stack {
     // Create Web socket API  and Lambda for get status in step function 
 
     const LambdaForStatus =  this.createLambdaForGetStatus ();
-    this.createRolToExecute(LambdaForStatus);
+    // this.createRolToExecute(LambdaForStatus);
 
     const WebSocketApi = this.createWebSocketApi();
     const websocketIntegration = this.createIntegrationToWebSocketApi(WebSocketApi, LambdaForStatus);
@@ -191,21 +191,21 @@ export class ServerlessStack extends cdk.Stack {
     });     
   }
 
-  private createRolToExecute( lambda: lambda.Function){
-    const stepFunctionsPolicy = new iam.PolicyStatement({
-      actions: [
-        'states:DescribeExecution'
-      ],
-      resources: [
-        'arn:aws:states:*:*:execution:*'
-      ]
-    });
-    lambda.addToRolePolicy(stepFunctionsPolicy);
-  }
+  // private createRolToExecute( lambda: lambda.Function){
+  //   const stepFunctionsPolicy = new iam.PolicyStatement({
+  //     actions: [
+  //       'states:DescribeExecution'
+  //     ],
+  //     resources: [
+  //       'arn:aws:states:*:*:execution:*'
+  //     ]
+  //   });
+  //   lambda.addToRolePolicy(stepFunctionsPolicy);
+  // }
 
   private createWebSocketApi(){
     return new apigatewayv2.CfnApi(this, 'WebSocketApiV1', {
-      name:'websocket-api',
+      name:'WebSocketApiV1',
       protocolType: `WEBSOCKET`,
       routeSelectionExpression: '$request.body.action',
       });
