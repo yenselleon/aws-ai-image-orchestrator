@@ -260,7 +260,7 @@ export class ServerlessStack extends cdk.Stack {
       role: lambdaExecutionSFRole,
       timeout: cdk.Duration.seconds(10),
       environment:{
-        "ARN_STEP_FUNCTION": props.bucketDataName
+        "ARN_STEP_FUNCTION": stepFunction.stateMachineArn
       }
     });
 
