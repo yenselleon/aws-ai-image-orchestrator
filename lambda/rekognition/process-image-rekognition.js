@@ -1,15 +1,15 @@
 import { RekognitionClient, DetectFacesCommand } from "@aws-sdk/client-rekognition"; 
+const client = new RekognitionClient({ region: "eu-west-1" });
 
-exports.handler = async(event) => {
-    
-    const client = new RekognitionClient({ region: "eu-west-1" });
+export const handler = async(event) => {
+
     
     try{
         
         const params_ = {
               Image: {
                 S3Object: { 
-                  Bucket: process.env.BUCKET_IMAGES_NAME,
+                  Bucket: "des-images-initium",
                   Name: "photos/1682742308712.jpg",
                 },
               },
@@ -27,6 +27,7 @@ exports.handler = async(event) => {
             res: responseFaceDetection.FaceDetails,
           }),
         };
+        console.log(responseFaceDetection.FaceDetails);
         return response;
         
     }catch(error){

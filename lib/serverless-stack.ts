@@ -31,36 +31,36 @@ export class ServerlessStack extends cdk.Stack {
     const lambdaProcessRekognition = this.createLambdaRekognitionProcess(props, suffixDeveloper);
     const lambdaProcessData = this.createLambdaDataProcess(props, awswrangle_layer, suffixDeveloper);
 
-    this.stateMachineDes(suffixDeveloper, lambdaProcessRekognition, lambdaProcessData);
+    const stateMachien = this.stateMachineDes(suffixDeveloper, lambdaProcessRekognition, lambdaProcessData);
     this.stateMachineDesTest(suffixDeveloper);
 
     const bucket =  s3.Bucket.fromBucketName(this, `ImageBucket${suffixDeveloper}`, props.bucketImagesName);
 
-    const s3Policy = new iam.PolicyStatement({
-      actions: ['s3:PutObject'],
-      resources: [`${bucket.bucketArn}/*`],
-    });
+    // const s3Policy = new iam.PolicyStatement({
+    //   actions: ['s3:PutObject'],
+    //   resources: [`${bucket.bucketArn}/*`],
+    // });
 
-    const uploadiImageLambda = new lambda.Function(this, `UploadImageHandler${suffixDeveloper}`, {
-      runtime: lambda.Runtime.NODEJS_14_X,    // execution environment
-      code: lambda.Code.fromAsset('lambda'),  // code loaded from "lambda" directory
-      handler: 'upload-image.handler',         // file is "upload-image", function is "handler"
-      environment: {
-        bucketImagesName:props.bucketImagesName
-      }
-    });
+    // const uploadiImageLambda = new lambda.Function(this, `UploadImageHandler${suffixDeveloper}`, {
+    //   runtime: lambda.Runtime.NODEJS_14_X,    // execution environment
+    //   code: lambda.Code.fromAsset('lambda'),  // code loaded from "lambda" directory
+    //   handler: 'upload-image.handler',         // file is "upload-image", function is "handler"
+    //   environment: {
+    //     bucketImagesName:props.bucketImagesName
+    //   }
+    // });
 
     
-    uploadiImageLambda.addToRolePolicy(s3Policy);
+    // uploadiImageLambda.addToRolePolicy(s3Policy);
 
-    const api = new apigateway.RestApi(this, 'des-api',
-    {
-      restApiName: `des-api${suffixDeveloper}`
-    });
+    // const api = new apigateway.RestApi(this, 'des-api',
+    // {
+    //   restApiName: `des-api${suffixDeveloper}`
+    // });
 
-    const resource = api.root.addResource('upload-image');
+    // const resource = api.root.addResource('upload-image');
 
-    resource.addMethod('POST', new apigateway.LambdaIntegration(uploadiImageLambda));
+    // resource.addMethod('POST', new apigateway.LambdaIntegration(uploadiImageLambda));
 
     
 
@@ -231,19 +231,19 @@ export class ServerlessStack extends cdk.Stack {
         roleName: `statemachine-role-des-test-handler-${suffixDeveloper}`
     });
 
-    const waitImagen = new sfn.Wait(this, 'Subiendo imagen', {
+    const waitImagen = new sfn.Wait(this, 'Subiendo imagen Test', {
       time: sfn.WaitTime.duration(cdk.Duration.minutes(1))
     });
 
-    const waitProcessImage = new sfn.Wait(this, 'Procesando imagen', {
+    const waitProcessImage = new sfn.Wait(this, 'Procesando imagen Test', {
       time: sfn.WaitTime.duration(cdk.Duration.minutes(1))
     });
 
-    const waitProcessData = new sfn.Wait(this, 'Procesando datos', {
+    const waitProcessData = new sfn.Wait(this, 'Procesando datos Test', {
       time: sfn.WaitTime.duration(cdk.Duration.minutes(1))
     });
 
-    const waitConvertImage = new sfn.Wait(this, 'Convirtiendo imagen', {
+    const waitConvertImage = new sfn.Wait(this, 'Convirtiendo imagen Test', {
       time: sfn.WaitTime.duration(cdk.Duration.minutes(1))
     });
     
