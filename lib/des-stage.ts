@@ -36,7 +36,7 @@ export class DesStage extends Stage {
       bucketImagesName:bucketImagesName,
       bucketDataName:bucketDataName
     }
-    , '-gojeda'
+    , '-gdoc'
   )
     
     new ApiGatewayStack(this,'ApiGatewayStack', {bucketImagesName:bucketImagesName}, '-gojeda')
