@@ -4,8 +4,7 @@ import * as apigateway from 'aws-cdk-lib/aws-apigateway';
 import { Construct } from 'constructs';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import * as s3 from 'aws-cdk-lib/aws-s3';
-
-
+import * as apigatewayv2 from 'aws-cdk-lib/aws-apigatewayv2';
 
 interface ServerlessStackProps extends cdk.StackProps {
   bucketImagesName: string,
@@ -161,5 +160,108 @@ export class ServerlessStack extends cdk.Stack {
       /////////////////////////////////
     */
 
+    // Create Web socket API  and Lambda for get status in step function 
+
+    const LambdaForStatus =  this.createLambdaForGetStatus ();
+    this.createRolToExecute(LambdaForStatus);
+
+    const WebSocketApi = this.createWebSocketApi();
+    const websocketIntegration = this.createIntegrationToWebSocketApi(WebSocketApi, LambdaForStatus);
+
+    const deployment =  this.createDeploymentForWebSocket(WebSocketApi);
+
+    const connectRoute = this.createRouteToConnect(WebSocketApi,websocketIntegration );
+    const disconnectRoute = this.createRouteToDisconnect(WebSocketApi,websocketIntegration );
+    const defaultRoute = this.createRouteToDefault(WebSocketApi,websocketIntegration );
+
+
+    deployment.node.addDependency(connectRoute);
+    deployment.node.addDependency(disconnectRoute);
+    deployment.node.addDependency(defaultRoute);
+
+    this.createStageInWebSocketApi(WebSocketApi, deployment);
+    this.createPermissonToInvokeLambda(LambdaForStatus, WebSocketApi);
+  }
+ 
+  private createLambdaForGetStatus(){
+    return  new lambda.Function(this, 'getStatusLambda', {
+      runtime: lambda.Runtime.NODEJS_18_X,
+      code: lambda.Code.fromAsset('lambda/web-socket'),
+      handler: 'getStatusLambda.handler'
+    });     
+  }
+
+  private createRolToExecute( lambda: cdk.aws_lambda.Function){
+    const stepFunctionsPolicy = new iam.PolicyStatement({
+      actions: [
+        'states:DescribeExecution'
+      ],
+      resources: [
+        'arn:aws:states:*:*:execution:*'
+      ]
+    });
+    lambda.addToRolePolicy(stepFunctionsPolicy);
+  }
+
+  private createWebSocketApi(){
+    return new apigatewayv2.CfnApi(this, 'WebSocketApi', {
+      protocolType: 'WEBSOCKET',
+      routeSelectionExpression: '$request.body.action',
+      });
+  }
+
+  private createIntegrationToWebSocketApi( websocketApi: any, websocketHandler: any  ){
+    return  new apigatewayv2.CfnIntegration(this, 'WebSocketIntegration', {
+      apiId: websocketApi.ref,
+      integrationType: 'AWS_PROXY',
+      integrationUri: `arn:${cdk.Aws.PARTITION}:apigateway:${cdk.Aws.REGION}:lambda:path/2015-03-31/functions/${websocketHandler.functionArn}/invocations`,
+      });
+  }
+
+
+  private createDeploymentForWebSocket(websocketApi: any){
+    return new apigatewayv2.CfnDeployment(this, 'Deployment', {
+      apiId: websocketApi.ref,
+      });
+  }
+
+  private createRouteToConnect(websocketApi: any , websocketIntegration: any  ){
+    return new apigatewayv2.CfnRoute(this, 'ConnectRoute', {
+      apiId: websocketApi.ref,
+      routeKey: 'CONNECT',
+      target: `integrations/${websocketIntegration.ref}`,
+      });
+  }
+  private createRouteToDisconnect(websocketApi: any , websocketIntegration: any  ){
+   return new apigatewayv2.CfnRoute(this, 'DisconnectRoute', {
+      apiId: websocketApi.ref,
+      routeKey: 'DISCONNECT',
+      target: `integrations/${websocketIntegration.ref}`,
+      });
+  }
+  private createRouteToDefault(websocketApi: any , websocketIntegration: any  ){
+   return  new apigatewayv2.CfnRoute(this, 'DefaultRoute', {
+      apiId: websocketApi.ref,
+      routeKey: 'DEFAULT',
+      target: `integrations/${websocketIntegration.ref}`,
+      });
+  }
+
+  private createStageInWebSocketApi(websocketApi: any , deployment: any){
+   return new apigatewayv2.CfnStage(this, 'WebSocketStage', {
+      apiId: websocketApi.ref,
+      deploymentId: deployment.ref,
+      stageName: 'dev',
+      autoDeploy: true,
+      });
+  }
+
+  private createPermissonToInvokeLambda(websocketHandler: lambda.Function, websocketApi: any){
+    new lambda.CfnPermission(this, 'InvokePermission', {
+      action: 'lambda:InvokeFunction',
+      functionName: websocketHandler.functionArn,
+      principal: `apigateway.${cdk.Aws.URL_SUFFIX}`,
+      sourceArn: `arn:${cdk.Aws.PARTITION}:execute-api:${cdk.Aws.REGION}:${cdk.Aws.ACCOUNT_ID}:${websocketApi.ref}/*`,
+  });
   }
 }
