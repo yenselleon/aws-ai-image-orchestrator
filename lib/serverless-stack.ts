@@ -31,8 +31,9 @@ export class ServerlessStack extends cdk.Stack {
     const lambdaProcessRekognition = this.createLambdaRekognitionProcess(props, suffixDeveloper);
     const lambdaProcessData = this.createLambdaDataProcess(props, awswrangle_layer, suffixDeveloper);
 
-    const stateMachien = this.stateMachineDes(suffixDeveloper, lambdaProcessRekognition, lambdaProcessData);
+    const stateMachine = this.stateMachineDes(suffixDeveloper, lambdaProcessRekognition, lambdaProcessData);
     this.stateMachineDesTest(suffixDeveloper);
+    this.createLambdaExecutionSF(props, stateMachine, suffixDeveloper);
 
     const bucket =  s3.Bucket.fromBucketName(this, `ImageBucket${suffixDeveloper}`, props.bucketImagesName);
 
@@ -213,7 +214,7 @@ export class ServerlessStack extends cdk.Stack {
     });
     
 
-    new sfn.StateMachine(this, `state-machine-des${suffixDeveloper}`, {
+    return new sfn.StateMachine(this, `state-machine-des${suffixDeveloper}`, {
       stateMachineType: sfn.StateMachineType.STANDARD,
       stateMachineName: `state-machine-des${suffixDeveloper}`,
       role: stateMachineRole,
@@ -224,6 +225,48 @@ export class ServerlessStack extends cdk.Stack {
     });  
   }
 
+  private createLambdaExecutionSF(props: ServerlessStackProps, stepFunction: sfn.StateMachine ,suffixDeveloper: string) {
+    /* Star Lambda Execute Step Function */
+
+    // The objetive for this lambda is execute the 
+    // step function for the orquestation
+
+    const lambdaExecutionSFRole = new iam.Role(this, `lambda-role-execution-sf-des-handler${suffixDeveloper}`, {
+      assumedBy: new iam.ServicePrincipal('lambda.amazonaws.com'),
+      roleName: `lambda-role-execution-sf-des${suffixDeveloper}`,
+      description: 'Rol para función lambda que ejecuta step function',
+    });
+
+    const state_machine_execution_policy = new iam.PolicyStatement({
+      effect: iam.Effect.ALLOW,
+      actions: [
+        "states:StartExecution",
+				"states:StartSyncExecution"
+      ],
+      resources: [
+        `${stepFunction.stateMachineArn}`
+      ]
+    });
+
+
+    lambdaExecutionSFRole.addToPolicy(state_machine_execution_policy);
+
+
+    return new lambda.Function(this, `StepFunctionExecutionDesHandler${suffixDeveloper}`, {
+      functionName: `StepFunctionExecution${suffixDeveloper}`,
+      runtime: lambda.Runtime.PYTHON_3_9,
+      code: lambda.Code.fromAsset('lambda/stepfunction'),
+      handler: 'execution.lambda_handler',
+      role: lambdaExecutionSFRole,
+      timeout: cdk.Duration.seconds(10),
+      environment:{
+        "ARN_STEP_FUNCTION": props.bucketDataName
+      }
+    });
+
+    /* End Lambda Execute Step Function */
+
+  }
 
   private stateMachineDesTest(suffixDeveloper: string) {
     const stateMachineRole = new iam.Role(this, `state-machine-role-des-test-handler-${suffixDeveloper}`, {
