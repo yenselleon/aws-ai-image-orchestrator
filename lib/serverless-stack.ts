@@ -185,13 +185,13 @@ export class ServerlessStack extends cdk.Stack {
  
   private createLambdaForGetStatus(){
     return  new lambda.Function(this, 'getStatusLambda', {
-      runtime: lambda.Runtime.NODEJS_18_X,
+      runtime: lambda.Runtime.NODEJS_14_X, 
       code: lambda.Code.fromAsset('lambda/web-socket'),
       handler: 'getStatusLambda.handler'
     });     
   }
 
-  private createRolToExecute( lambda: cdk.aws_lambda.Function){
+  private createRolToExecute( lambda: lambda.Function){
     const stepFunctionsPolicy = new iam.PolicyStatement({
       actions: [
         'states:DescribeExecution'
@@ -204,8 +204,9 @@ export class ServerlessStack extends cdk.Stack {
   }
 
   private createWebSocketApi(){
-    return new apigatewayv2.CfnApi(this, 'WebSocketApi', {
-      protocolType: 'WEBSOCKET',
+    return new apigatewayv2.CfnApi(this, 'WebSocketApiV1', {
+      name:'websocket-api',
+      protocolType: `WEBSOCKET`,
       routeSelectionExpression: '$request.body.action',
       });
   }

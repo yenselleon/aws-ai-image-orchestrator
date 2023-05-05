@@ -3,7 +3,7 @@ const AWS = require('aws-sdk');
 
 const stepFunctions = new AWS.StepFunctions();
 
-export async function handler(event: any) {
+export async function handler(event) {
 
   console.log(event);
   
