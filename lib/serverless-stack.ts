@@ -5,8 +5,7 @@ import * as iam from 'aws-cdk-lib/aws-iam';
 import * as s3 from 'aws-cdk-lib/aws-s3';
 import * as sfn from 'aws-cdk-lib/aws-stepfunctions';
 import * as tasks from 'aws-cdk-lib/aws-stepfunctions-tasks';
-
-
+import * as apigatewayv2 from 'aws-cdk-lib/aws-apigatewayv2';
 
 interface ServerlessStackProps extends cdk.StackProps {
   bucketImagesName: string,
@@ -34,7 +33,7 @@ export class ServerlessStack extends cdk.Stack {
     this.stateMachineDesTest(suffixDeveloper);
     this.createLambdaExecutionSF(props, stateMachine, suffixDeveloper);
 
-    const bucket =  s3.Bucket.fromBucketName(this, `ImageBucket${suffixDeveloper}`, props.bucketImagesName);
+    // const bucket =  s3.Bucket.fromBucketName(this, `ImageBucket${suffixDeveloper}`, props.bucketImagesName);
 
   }
 
@@ -42,9 +41,9 @@ export class ServerlessStack extends cdk.Stack {
   private createLambdaDataProcess(props: ServerlessStackProps, awswrangle_layer: lambda.ILayerVersion, suffixDeveloper: string) {
     /* Star Lambda Process Data */
 
-    // The objetive for this lambda is process data result 
-    // of process picture with Rekognition and save in format parquet
-    // onto S3 Bucket with a Glue Data Catalog
+    // // The objetive for this lambda is process data result 
+    // // of process picture with Rekognition and save in format parquet
+    // // onto S3 Bucket with a Glue Data Catalog
 
     const lambdaProcessDataRole = new iam.Role(this, `lambda-role-process-data-des-handler${suffixDeveloper}`, {
       assumedBy: new iam.ServicePrincipal('lambda.amazonaws.com'),
@@ -65,22 +64,22 @@ export class ServerlessStack extends cdk.Stack {
       ]
     });
 
-    const glue_inline_policy_data_put = new iam.PolicyStatement({
-      effect: iam.Effect.ALLOW,
-      actions: [
-          "glue:GetTable",
-          "glue:CreateTable",
-          "glue:BatchCreatePartition"
-      ],
-      resources: [
-        `arn:aws:glue:${cdk.Stack.of(this).region}:${cdk.Stack.of(this).account}:catalog`,
-        `arn:aws:glue:${cdk.Stack.of(this).region}:${cdk.Stack.of(this).account}:database/des`,
-        `arn:aws:glue:${cdk.Stack.of(this).region}:${cdk.Stack.of(this).account}:database/des/*`
-      ]
-    });
+    // const glue_inline_policy_data_put = new iam.PolicyStatement({
+    //   effect: iam.Effect.ALLOW,
+    //   actions: [
+    //       "glue:GetTable",
+    //       "glue:CreateTable",
+    //       "glue:BatchCreatePartition"
+    //   ],
+    //   resources: [
+    //     `arn:aws:glue:${cdk.Stack.of(this).region}:${cdk.Stack.of(this).account}:catalog`,
+    //     `arn:aws:glue:${cdk.Stack.of(this).region}:${cdk.Stack.of(this).account}:database/des`,
+    //     `arn:aws:glue:${cdk.Stack.of(this).region}:${cdk.Stack.of(this).account}:database/des/*`
+    //   ]
+    // });
 
-    lambdaProcessDataRole.addToPolicy(s3_inline_policy_data_put);
-    lambdaProcessDataRole.addToPolicy(glue_inline_policy_data_put);
+    // lambdaProcessDataRole.addToPolicy(s3_inline_policy_data_put);
+    // lambdaProcessDataRole.addToPolicy(glue_inline_policy_data_put);
 
 
     return new lambda.Function(this, `ProcessDataDesHandler${suffixDeveloper}`, {
@@ -236,6 +235,110 @@ export class ServerlessStack extends cdk.Stack {
 
     /* End Lambda Execute Step Function */
 
+    // Create Web socket API  and Lambda for get status in step function 
+
+    const LambdaForStatus =  this.createLambdaForGetStatus ();
+    // this.createRolToExecute(LambdaForStatus);
+
+    const WebSocketApi = this.createWebSocketApi();
+    const websocketIntegration = this.createIntegrationToWebSocketApi(WebSocketApi, LambdaForStatus);
+
+    const deployment =  this.createDeploymentForWebSocket(WebSocketApi);
+
+    const connectRoute = this.createRouteToConnect(WebSocketApi,websocketIntegration );
+    const disconnectRoute = this.createRouteToDisconnect(WebSocketApi,websocketIntegration );
+    const defaultRoute = this.createRouteToDefault(WebSocketApi,websocketIntegration );
+
+
+    deployment.node.addDependency(connectRoute);
+    deployment.node.addDependency(disconnectRoute);
+    deployment.node.addDependency(defaultRoute);
+
+    this.createStageInWebSocketApi(WebSocketApi, deployment);
+    this.createPermissonToInvokeLambda(LambdaForStatus, WebSocketApi);
+  }
+ 
+  private createLambdaForGetStatus(){
+    return  new lambda.Function(this, 'getStatusLambda', {
+      runtime: lambda.Runtime.NODEJS_14_X, 
+      code: lambda.Code.fromAsset('lambda/web-socket'),
+      handler: 'getStatusLambda.handler'
+    });     
+  }
+
+  // private createRolToExecute( lambda: lambda.Function){
+  //   const stepFunctionsPolicy = new iam.PolicyStatement({
+  //     actions: [
+  //       'states:DescribeExecution'
+  //     ],
+  //     resources: [
+  //       'arn:aws:states:*:*:execution:*'
+  //     ]
+  //   });
+  //   lambda.addToRolePolicy(stepFunctionsPolicy);
+  // }
+
+  private createWebSocketApi(){
+    return new apigatewayv2.CfnApi(this, 'WebSocketApiV1', {
+      name:'WebSocketApiV1',
+      protocolType: `WEBSOCKET`,
+      routeSelectionExpression: '$request.body.action',
+      });
+  }
+
+  private createIntegrationToWebSocketApi( websocketApi: any, websocketHandler: any  ){
+    return  new apigatewayv2.CfnIntegration(this, 'WebSocketIntegration', {
+      apiId: websocketApi.ref,
+      integrationType: 'AWS_PROXY',
+      integrationUri: `arn:${cdk.Aws.PARTITION}:apigateway:${cdk.Aws.REGION}:lambda:path/2015-03-31/functions/${websocketHandler.functionArn}/invocations`,
+      });
+  }
+
+
+  private createDeploymentForWebSocket(websocketApi: any){
+    return new apigatewayv2.CfnDeployment(this, 'Deployment', {
+      apiId: websocketApi.ref,
+      });
+  }
+
+  private createRouteToConnect(websocketApi: any , websocketIntegration: any  ){
+    return new apigatewayv2.CfnRoute(this, 'ConnectRoute', {
+      apiId: websocketApi.ref,
+      routeKey: 'CONNECT',
+      target: `integrations/${websocketIntegration.ref}`,
+      });
+  }
+  private createRouteToDisconnect(websocketApi: any , websocketIntegration: any  ){
+   return new apigatewayv2.CfnRoute(this, 'DisconnectRoute', {
+      apiId: websocketApi.ref,
+      routeKey: 'DISCONNECT',
+      target: `integrations/${websocketIntegration.ref}`,
+      });
+  }
+  private createRouteToDefault(websocketApi: any , websocketIntegration: any  ){
+   return  new apigatewayv2.CfnRoute(this, 'DefaultRoute', {
+      apiId: websocketApi.ref,
+      routeKey: 'DEFAULT',
+      target: `integrations/${websocketIntegration.ref}`,
+      });
+  }
+
+  private createStageInWebSocketApi(websocketApi: any , deployment: any){
+   return new apigatewayv2.CfnStage(this, 'WebSocketStage', {
+      apiId: websocketApi.ref,
+      deploymentId: deployment.ref,
+      stageName: 'dev',
+      autoDeploy: true,
+      });
+  }
+
+  private createPermissonToInvokeLambda(websocketHandler: lambda.Function, websocketApi: any){
+    new lambda.CfnPermission(this, 'InvokePermission', {
+      action: 'lambda:InvokeFunction',
+      functionName: websocketHandler.functionArn,
+      principal: `apigateway.${cdk.Aws.URL_SUFFIX}`,
+      sourceArn: `arn:${cdk.Aws.PARTITION}:execute-api:${cdk.Aws.REGION}:${cdk.Aws.ACCOUNT_ID}:${websocketApi.ref}/*`,
+  });
   }
 
   private stateMachineDesTest(suffixDeveloper: string) {
