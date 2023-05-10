@@ -3,6 +3,7 @@ import * as apigateway from 'aws-cdk-lib/aws-apigateway';
 import { Construct } from 'constructs';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import * as s3 from 'aws-cdk-lib/aws-s3';
+import * as lambda from 'aws-cdk-lib/aws-lambda';
 
 
 interface ApiGatewayStackProps extends cdk.StackProps {
@@ -16,9 +17,9 @@ export class ApiGatewayStack extends cdk.Stack {
 
     const assetsBucket = this.createBucketForAssets(props.bucketImagesName);
 
-    const apiGateway = this.createAPIGateway();
+    const apiGateway = this.createAPIGateway(suffixDeveloper);
 
-    const executeRole = this.createExecutionRole(assetsBucket);
+    const executeRole = this.createExecutionRole(assetsBucket, suffixDeveloper);
     assetsBucket.grantReadWrite(executeRole);
 
     const s3Integration = this.createS3Integration(assetsBucket, executeRole);
@@ -31,9 +32,9 @@ export class ApiGatewayStack extends cdk.Stack {
    
   }
 
-  private createAPIGateway() {
-    return new apigateway.RestApi(this, "des-api-test", {
-      restApiName: "Api para proyecto DES",
+  private createAPIGateway(suffixDeveloper: string) {
+    return new apigateway.RestApi(this, `des-api-test${suffixDeveloper}`, {
+      restApiName: `Api para proyecto DES${suffixDeveloper}`,
       binaryMediaTypes:["image/*"],
       defaultCorsPreflightOptions: {
         allowHeaders: [
@@ -49,10 +50,10 @@ export class ApiGatewayStack extends cdk.Stack {
     });
   }
 
-  private createExecutionRole(bucket: s3.IBucket) {
-    const executeRole = new iam.Role(this, "api-gateway-s3-assume-role", {
+  private createExecutionRole(bucket: s3.IBucket, suffixDeveloper: string) {
+    const executeRole = new iam.Role(this, `api-gateway-s3-assume-role${suffixDeveloper}`, {
       assumedBy: new iam.ServicePrincipal("apigateway.amazonaws.com"),
-      roleName: "API-Gateway-S3-Integration-Role",
+      roleName: `API-Gateway-S3-Integration-Role${suffixDeveloper}`,
     });
 
     executeRole.addToPolicy(
@@ -108,5 +109,36 @@ export class ApiGatewayStack extends cdk.Stack {
         },
       });
 
+  }
+
+
+  private apiAuthorizer(suffixDeveloper: string){
+    const ssmPermission = new iam.PolicyStatement({
+      actions: ["ssm:GetParameter"],
+      effect: iam.Effect.ALLOW,
+      resources: ['*'],
+    })
+
+    const lambdaAuthorizerFunction = new lambda.Function(this, `api-lambda-authorizer-des${suffixDeveloper}`, {
+      runtime: lambda.Runtime.NODEJS_14_X,
+      memorySize: 128,
+      timeout: cdk.Duration.seconds(5),
+      handler: 'app.handler',
+      code: lambda.Code.fromAsset('lambda/authorizer'),
+      functionName: `api-lambda-authorizer-des${suffixDeveloper}`,
+      environment: {
+        SSM_USERNAME: 'DES-2023-AUTHORIZER-USERNAME',
+        SSM_PASSWORD: 'DES-2023-AUTHORIZER-PASSWORD'
+      }
+    });
+
+    lambdaAuthorizerFunction.addToRolePolicy(ssmPermission)
+
+    return new apigateway.RequestAuthorizer(this, `Authorizer${suffixDeveloper}`, {
+      handler: lambdaAuthorizerFunction,
+      identitySources: [apigateway.IdentitySource.header('Authorization')],
+      authorizerName: `Authorizer${suffixDeveloper}`,
+      resultsCacheTtl: cdk.Duration.hours(1)
+    });
   }
 }
