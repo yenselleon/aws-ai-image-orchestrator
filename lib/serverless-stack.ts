@@ -2,14 +2,15 @@ import * as cdk from 'aws-cdk-lib';
 import * as lambda from 'aws-cdk-lib/aws-lambda';
 import { Construct } from 'constructs';
 import * as iam from 'aws-cdk-lib/aws-iam';
-import * as s3 from 'aws-cdk-lib/aws-s3';
 import * as sfn from 'aws-cdk-lib/aws-stepfunctions';
 import * as tasks from 'aws-cdk-lib/aws-stepfunctions-tasks';
 import * as apigatewayv2 from 'aws-cdk-lib/aws-apigatewayv2';
+import { ApiProcessStack } from "./api-process-stack";
 
 interface ServerlessStackProps extends cdk.StackProps {
   bucketImagesName: string,
-  bucketDataName: string
+  bucketDataName: string,
+  apiProcessStack: ApiProcessStack
 }
 
 export class ServerlessStack extends cdk.Stack {
@@ -24,21 +25,58 @@ export class ServerlessStack extends cdk.Stack {
       "arn:aws:lambda:eu-west-1:336392948345:layer:AWSDataWrangler-Python39:5"
     );
     /** End Layers **/
+
+    /** Star Cloudwatch Logs Lambda **/
+    const cloudwatch_create_log_groups = new iam.PolicyStatement({
+      effect: iam.Effect.ALLOW,
+      actions: [
+          "logs:CreateLogGroup",
+          "logs:CreateLogStream",
+          "logs:PutLogEvents"
+      ],
+      resources: [
+        `arn:aws:logs:${cdk.Stack.of(this).region}:${cdk.Stack.of(this).account}:*`
+      ]
+    });
+    /** End Cloudwatch Logs Lambda **/
     
     /* Data Process Lambda */
-    const lambdaProcessRekognition = this.createLambdaRekognitionProcess(props, suffixDeveloper);
-    const lambdaProcessData = this.createLambdaDataProcess(props, awswrangle_layer, suffixDeveloper);
+    const lambdaProcessRekognition = this.createLambdaRekognitionProcess(props, cloudwatch_create_log_groups, suffixDeveloper);
+    const lambdaProcessData = this.createLambdaDataProcess(props, awswrangle_layer, cloudwatch_create_log_groups, suffixDeveloper);
 
     const stateMachine = this.stateMachineDes(suffixDeveloper, lambdaProcessRekognition, lambdaProcessData);
     this.stateMachineDesTest(suffixDeveloper);
-    this.createLambdaExecutionSF(props, stateMachine, suffixDeveloper);
+    this.createLambdaExecutionSF(props, stateMachine, cloudwatch_create_log_groups, suffixDeveloper);
 
-    // const bucket =  s3.Bucket.fromBucketName(this, `ImageBucket${suffixDeveloper}`, props.bucketImagesName);
+
+
+    // Create Web socket API  and Lambda for get status in step function 
+
+    const LambdaForStatus =  this.createLambdaForGetStatus (suffixDeveloper);
+    // this.createRolToExecute(LambdaForStatus);
+
+    const WebSocketApi = this.createWebSocketApi(suffixDeveloper);
+    const websocketIntegration = this.createIntegrationToWebSocketApi(WebSocketApi,LambdaForStatus,suffixDeveloper);
+
+    const deployment =  this.createDeploymentForWebSocket(WebSocketApi,suffixDeveloper);
+
+    const connectRoute = this.createRouteToConnect(WebSocketApi,websocketIntegration,suffixDeveloper);
+    const disconnectRoute = this.createRouteToDisconnect(WebSocketApi,websocketIntegration,suffixDeveloper);
+    const defaultRoute = this.createRouteToDefault(WebSocketApi,websocketIntegration,suffixDeveloper);
+
+
+    deployment.node.addDependency(connectRoute);
+    deployment.node.addDependency(disconnectRoute);
+    deployment.node.addDependency(defaultRoute);
+
+    this.createStageInWebSocketApi(WebSocketApi, deployment, suffixDeveloper);
+    this.createPermissonToInvokeLambda(LambdaForStatus, WebSocketApi,suffixDeveloper);
+
 
   }
 
 
-  private createLambdaDataProcess(props: ServerlessStackProps, awswrangle_layer: lambda.ILayerVersion, suffixDeveloper: string) {
+  private createLambdaDataProcess(props: ServerlessStackProps, awswrangle_layer: lambda.ILayerVersion, cloudwatch: iam.PolicyStatement, suffixDeveloper: string) {
     /* Star Lambda Process Data */
 
     // // The objetive for this lambda is process data result 
@@ -64,22 +102,23 @@ export class ServerlessStack extends cdk.Stack {
       ]
     });
 
-    // const glue_inline_policy_data_put = new iam.PolicyStatement({
-    //   effect: iam.Effect.ALLOW,
-    //   actions: [
-    //       "glue:GetTable",
-    //       "glue:CreateTable",
-    //       "glue:BatchCreatePartition"
-    //   ],
-    //   resources: [
-    //     `arn:aws:glue:${cdk.Stack.of(this).region}:${cdk.Stack.of(this).account}:catalog`,
-    //     `arn:aws:glue:${cdk.Stack.of(this).region}:${cdk.Stack.of(this).account}:database/des`,
-    //     `arn:aws:glue:${cdk.Stack.of(this).region}:${cdk.Stack.of(this).account}:database/des/*`
-    //   ]
-    // });
+    const glue_inline_policy_data_put = new iam.PolicyStatement({
+      effect: iam.Effect.ALLOW,
+      actions: [
+          "glue:GetTable",
+          "glue:CreateTable",
+          "glue:BatchCreatePartition"
+      ],
+      resources: [
+        `arn:aws:glue:${cdk.Stack.of(this).region}:${cdk.Stack.of(this).account}:catalog`,
+        `arn:aws:glue:${cdk.Stack.of(this).region}:${cdk.Stack.of(this).account}:database/des`,
+        `arn:aws:glue:${cdk.Stack.of(this).region}:${cdk.Stack.of(this).account}:database/des/*`
+      ]
+    });
 
-    // lambdaProcessDataRole.addToPolicy(s3_inline_policy_data_put);
-    // lambdaProcessDataRole.addToPolicy(glue_inline_policy_data_put);
+    lambdaProcessDataRole.addToPolicy(s3_inline_policy_data_put);
+    lambdaProcessDataRole.addToPolicy(glue_inline_policy_data_put);
+    lambdaProcessDataRole.addToPolicy(cloudwatch);
 
 
     return new lambda.Function(this, `ProcessDataDesHandler${suffixDeveloper}`, {
@@ -102,7 +141,7 @@ export class ServerlessStack extends cdk.Stack {
 
   }
 
-  private createLambdaRekognitionProcess(props: ServerlessStackProps, suffixDeveloper: string){
+  private createLambdaRekognitionProcess(props: ServerlessStackProps, cloudwatch: iam.PolicyStatement, suffixDeveloper: string){
     /* 
       //////////////////////////////////////
       Star Lambda Process Image Rekognition 
@@ -132,6 +171,7 @@ export class ServerlessStack extends cdk.Stack {
       });
   
       lambdaImageProcessRekognitionRole.addToPolicy(rekognition_process_image_policy);
+      lambdaImageProcessRekognitionRole.addToPolicy(cloudwatch);
   
       return new lambda.Function(this, `ProcessRekognitionDesHandler${suffixDeveloper}`, {
         functionName: `ProcessRekognitionDes${suffixDeveloper}`,
@@ -194,7 +234,7 @@ export class ServerlessStack extends cdk.Stack {
     });  
   }
 
-  private createLambdaExecutionSF(props: ServerlessStackProps, stepFunction: sfn.StateMachine ,suffixDeveloper: string) {
+  private createLambdaExecutionSF(props: ServerlessStackProps, stepFunction: sfn.StateMachine, cloudwatch: iam.PolicyStatement, suffixDeveloper: string) {
     /* Star Lambda Execute Step Function */
 
     // The objetive for this lambda is execute the 
@@ -219,10 +259,11 @@ export class ServerlessStack extends cdk.Stack {
 
 
     lambdaExecutionSFRole.addToPolicy(state_machine_execution_policy);
+    lambdaExecutionSFRole.addToPolicy(cloudwatch);
 
 
     return new lambda.Function(this, `StepFunctionExecutionDesHandler${suffixDeveloper}`, {
-      functionName: `StepFunctionExecution${suffixDeveloper}`,
+      functionName: `StepFunctionExecutionDes${suffixDeveloper}`,
       runtime: lambda.Runtime.PYTHON_3_9,
       code: lambda.Code.fromAsset('lambda/stepfunction'),
       handler: 'execution.lambda_handler',
@@ -235,31 +276,12 @@ export class ServerlessStack extends cdk.Stack {
 
     /* End Lambda Execute Step Function */
 
-    // Create Web socket API  and Lambda for get status in step function 
-
-    const LambdaForStatus =  this.createLambdaForGetStatus ();
-    // this.createRolToExecute(LambdaForStatus);
-
-    const WebSocketApi = this.createWebSocketApi();
-    const websocketIntegration = this.createIntegrationToWebSocketApi(WebSocketApi, LambdaForStatus);
-
-    const deployment =  this.createDeploymentForWebSocket(WebSocketApi);
-
-    const connectRoute = this.createRouteToConnect(WebSocketApi,websocketIntegration );
-    const disconnectRoute = this.createRouteToDisconnect(WebSocketApi,websocketIntegration );
-    const defaultRoute = this.createRouteToDefault(WebSocketApi,websocketIntegration );
-
-
-    deployment.node.addDependency(connectRoute);
-    deployment.node.addDependency(disconnectRoute);
-    deployment.node.addDependency(defaultRoute);
-
-    this.createStageInWebSocketApi(WebSocketApi, deployment);
-    this.createPermissonToInvokeLambda(LambdaForStatus, WebSocketApi);
+    
   }
  
-  private createLambdaForGetStatus(){
-    return  new lambda.Function(this, 'getStatusLambda', {
+  private createLambdaForGetStatus(suffixDeveloper: string){
+    return  new lambda.Function(this, `getStatusLambda${suffixDeveloper}`, {
+      functionName: `getStatusLambda${suffixDeveloper}`,
       runtime: lambda.Runtime.NODEJS_14_X, 
       code: lambda.Code.fromAsset('lambda/web-socket'),
       handler: 'getStatusLambda.handler'
@@ -278,16 +300,16 @@ export class ServerlessStack extends cdk.Stack {
   //   lambda.addToRolePolicy(stepFunctionsPolicy);
   // }
 
-  private createWebSocketApi(){
-    return new apigatewayv2.CfnApi(this, 'WebSocketApiV1', {
-      name:'WebSocketApiV1',
+  private createWebSocketApi(suffixDeveloper: string){
+    return new apigatewayv2.CfnApi(this, `WebSocketApiV1${suffixDeveloper}`, {
+      name:`WebSocketApiV1${suffixDeveloper}`,
       protocolType: `WEBSOCKET`,
       routeSelectionExpression: '$request.body.action',
       });
   }
 
-  private createIntegrationToWebSocketApi( websocketApi: any, websocketHandler: any  ){
-    return  new apigatewayv2.CfnIntegration(this, 'WebSocketIntegration', {
+  private createIntegrationToWebSocketApi( websocketApi: any, websocketHandler: any, suffixDeveloper: string){
+    return  new apigatewayv2.CfnIntegration(this, `WebSocketIntegration${suffixDeveloper}`, {
       apiId: websocketApi.ref,
       integrationType: 'AWS_PROXY',
       integrationUri: `arn:${cdk.Aws.PARTITION}:apigateway:${cdk.Aws.REGION}:lambda:path/2015-03-31/functions/${websocketHandler.functionArn}/invocations`,
@@ -295,36 +317,36 @@ export class ServerlessStack extends cdk.Stack {
   }
 
 
-  private createDeploymentForWebSocket(websocketApi: any){
-    return new apigatewayv2.CfnDeployment(this, 'Deployment', {
+  private createDeploymentForWebSocket(websocketApi: any, suffixDeveloper: string){
+    return new apigatewayv2.CfnDeployment(this, `Deployment${suffixDeveloper}`, {
       apiId: websocketApi.ref,
       });
   }
 
-  private createRouteToConnect(websocketApi: any , websocketIntegration: any  ){
-    return new apigatewayv2.CfnRoute(this, 'ConnectRoute', {
+  private createRouteToConnect(websocketApi: any , websocketIntegration: any, suffixDeveloper: string){
+    return new apigatewayv2.CfnRoute(this, `ConnectRoute${suffixDeveloper}`, {
       apiId: websocketApi.ref,
       routeKey: 'CONNECT',
       target: `integrations/${websocketIntegration.ref}`,
       });
   }
-  private createRouteToDisconnect(websocketApi: any , websocketIntegration: any  ){
-   return new apigatewayv2.CfnRoute(this, 'DisconnectRoute', {
+  private createRouteToDisconnect(websocketApi: any , websocketIntegration: any, suffixDeveloper: string){
+   return new apigatewayv2.CfnRoute(this, `DisconnectRoute${suffixDeveloper}`, {
       apiId: websocketApi.ref,
       routeKey: 'DISCONNECT',
       target: `integrations/${websocketIntegration.ref}`,
       });
   }
-  private createRouteToDefault(websocketApi: any , websocketIntegration: any  ){
-   return  new apigatewayv2.CfnRoute(this, 'DefaultRoute', {
+  private createRouteToDefault(websocketApi: any , websocketIntegration: any, suffixDeveloper: string){
+   return  new apigatewayv2.CfnRoute(this, `DefaultRoute${suffixDeveloper}`, {
       apiId: websocketApi.ref,
       routeKey: 'DEFAULT',
       target: `integrations/${websocketIntegration.ref}`,
       });
   }
 
-  private createStageInWebSocketApi(websocketApi: any , deployment: any){
-   return new apigatewayv2.CfnStage(this, 'WebSocketStage', {
+  private createStageInWebSocketApi(websocketApi: any , deployment: any, suffixDeveloper: string){
+   return new apigatewayv2.CfnStage(this, `WebSocketStage${suffixDeveloper}`, {
       apiId: websocketApi.ref,
       deploymentId: deployment.ref,
       stageName: 'dev',
@@ -332,8 +354,8 @@ export class ServerlessStack extends cdk.Stack {
       });
   }
 
-  private createPermissonToInvokeLambda(websocketHandler: lambda.Function, websocketApi: any){
-    new lambda.CfnPermission(this, 'InvokePermission', {
+  private createPermissonToInvokeLambda(websocketHandler: lambda.Function, websocketApi: any, suffixDeveloper: string){
+    new lambda.CfnPermission(this, `InvokePermission${suffixDeveloper}`, {
       action: 'lambda:InvokeFunction',
       functionName: websocketHandler.functionArn,
       principal: `apigateway.${cdk.Aws.URL_SUFFIX}`,

@@ -1,9 +1,8 @@
 import * as cdk from 'aws-cdk-lib';
-import * as apigateway from 'aws-cdk-lib/aws-apigateway';
 import { Construct } from 'constructs';
+import * as apigateway from 'aws-cdk-lib/aws-apigateway';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import * as s3 from 'aws-cdk-lib/aws-s3';
-import * as lambda from 'aws-cdk-lib/aws-lambda';
 
 
 interface ApiGatewayStackProps extends cdk.StackProps {
@@ -25,6 +24,8 @@ export class ApiGatewayStack extends cdk.Stack {
     const s3Integration = this.createS3Integration(assetsBucket, executeRole);
 
     this.addAssetsEndpoint(apiGateway, s3Integration);
+
+    
   }
 
   private createBucketForAssets(bucketName: string) {
@@ -60,6 +61,20 @@ export class ApiGatewayStack extends cdk.Stack {
       new iam.PolicyStatement({
         actions: ['s3:PutObject'],
        resources: [`${bucket.bucketArn}/*`],
+      })
+    );
+
+    // executeRole.addToPolicy(
+    //   new iam.PolicyStatement({
+    //     actions: ['lambda:PutObject'],
+    //    resources: [`${bucket.bucketArn}/*`],
+    //   })
+    // );
+
+    executeRole.addToPolicy(
+      new iam.PolicyStatement({
+        actions: ['lambda:*'],
+       resources: [`*`],
       })
     );
 
@@ -111,34 +126,5 @@ export class ApiGatewayStack extends cdk.Stack {
 
   }
 
-
-  private apiAuthorizer(suffixDeveloper: string){
-    const ssmPermission = new iam.PolicyStatement({
-      actions: ["ssm:GetParameter"],
-      effect: iam.Effect.ALLOW,
-      resources: ['*'],
-    })
-
-    const lambdaAuthorizerFunction = new lambda.Function(this, `api-lambda-authorizer-des${suffixDeveloper}`, {
-      runtime: lambda.Runtime.NODEJS_14_X,
-      memorySize: 128,
-      timeout: cdk.Duration.seconds(5),
-      handler: 'app.handler',
-      code: lambda.Code.fromAsset('lambda/authorizer'),
-      functionName: `api-lambda-authorizer-des${suffixDeveloper}`,
-      environment: {
-        SSM_USERNAME: 'DES-2023-AUTHORIZER-USERNAME',
-        SSM_PASSWORD: 'DES-2023-AUTHORIZER-PASSWORD'
-      }
-    });
-
-    lambdaAuthorizerFunction.addToRolePolicy(ssmPermission)
-
-    return new apigateway.RequestAuthorizer(this, `Authorizer${suffixDeveloper}`, {
-      handler: lambdaAuthorizerFunction,
-      identitySources: [apigateway.IdentitySource.header('Authorization')],
-      authorizerName: `Authorizer${suffixDeveloper}`,
-      resultsCacheTtl: cdk.Duration.hours(1)
-    });
-  }
+  
 }

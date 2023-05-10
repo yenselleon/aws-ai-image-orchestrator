@@ -3,6 +3,7 @@ import { Construct } from 'constructs';
 import { BucketStack } from './bucket-stack';
 import { ServerlessStack } from "./serverless-stack";
 import { ApiGatewayStack } from "./apigateway-stack";
+import { ApiProcessStack } from "./api-process-stack";
 
 interface DesStageProps extends StageProps {
   branch: string
@@ -24,36 +25,55 @@ export class DesStage extends Stage {
     const isDevBranch = branch.includes("develop")
 
     new BucketStack(this, `BucketStack`, { tags: { ...commonTags, stack: "BucketStack" }, bucketImagesName, bucketDataName});
-     
+    
+    const apiProcessStack = new ApiProcessStack(this, 'ApiProcessStackDaquino',{}, '-daquino');
+
+    new ApiProcessStack(this, 'ApiProcessStackGojeda',{}, '-gojeda');
+
     new ServerlessStack(this, 'ServerlessStack', 
       {
         bucketImagesName:bucketImagesName,
-        bucketDataName:bucketDataName
+        bucketDataName:bucketDataName,
+        apiProcessStack: apiProcessStack
       }
     );
-    // new ServerlessStack(this, 'ServerlessStack', 
-    //   {
-    //     bucketImagesName:bucketImagesName,
-    //     bucketDataName:bucketDataName
-    //   }
-    // )
-    new ServerlessStack(this, 'ServerlessStackOjeda', 
-    {
-      bucketImagesName:bucketImagesName,
-      bucketDataName:bucketDataName
-    }
-    , '-gdoc'
-  )
-    
-    new ApiGatewayStack(this,'ApiGatewayStack', {bucketImagesName:bucketImagesName}, '-gojeda');
 
-    new ServerlessStack(this, 'ServerlessStackDaquino', 
+    new ApiGatewayStack(this,'ApiGatewayStack', {bucketImagesName:bucketImagesName});
+      
+    
+
+    new ServerlessStack(this, 'ServerlessStackOjeda', 
       {
         bucketImagesName:bucketImagesName,
-        bucketDataName:bucketDataName
+        bucketDataName:bucketDataName,
+        apiProcessStack: apiProcessStack
+      }
+      , '-gdoc'
+    )
+    
+    new ServerlessStack(
+      this, 
+      'ServerlessStackDaquino', 
+      {
+        bucketImagesName:bucketImagesName,
+        bucketDataName:bucketDataName,
+        apiProcessStack: apiProcessStack
       },
       '-daquino'
     )
+
+    new ApiGatewayStack(
+      this,
+      'ApiGatewayStackDaquino', 
+      {
+        bucketImagesName:bucketImagesName
+      }, 
+      '-daquino'
+    );
+    
+    
+
+    
 
   }
 }
