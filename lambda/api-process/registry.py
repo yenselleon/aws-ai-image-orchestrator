@@ -1,30 +1,72 @@
-import boto3
+from util import validation_nulls, generate_uuid, clean_dictionary, put_dynamo, get_row_dynamo
 import json
 import os
+table_dynamo = os.environ['TABLE_NAME']
+keys_validation_list = [
+    "name",
+    "lastname",
+    "email",
+    "company"
+]
+keys_required = [
+    "name",
+    "lastname",
+    "email",
+    "company",
+    "sector",
+    "phone"
+]
 
 def lambda_handler(event, context):
 
-    print(event)
+    body = json.loads(event["body"])
 
-    # Conexión con DynamoDB
-    # dynamodb = boto3.resource('dynamodb')
-    # table = dynamodb.Table(os.environ['TABLE_NAME'])
+    validation = validation_nulls(body, keys_validation_list)
+    
+    if validation["result"]:
+        
+        body = clean_dictionary(body, keys_required)
 
-    # Conexión con SQS
-    # sqs = boto3.client('sqs', region_name='eu-west-1')
-    # queue_url = os.environ['QUEUE_ARN']
+        uuid = generate_uuid(body["email"])
+    
+        row = get_row_dynamo(table_dynamo, uuid)
 
-    # Recorre cada registro del evento
-    # for record in event['Records']:
-    #     # Obtiene el cuerpo del mensaje y lo convierte en un diccionario
-    #     body = json.loads(record['body'])
+        print("Row ", row)
+        
+        if len(row) == 0:
 
-    #     # Inserta el registro en DynamoDB
-    #     response = table.put_item(Item=body)
+            body["rowid"] = uuid
+            body["photo_processed"] = 0
 
-    #     # Envía el registro a la cola de SQS
-    #     message = {
-    #         'id': body['id'],
-    #         'timestamp': body['timestamp']
-    #     }
-    #     response = sqs.send_message(QueueUrl=queue_url, MessageBody=json.dumps(message))
+            result_insert = put_dynamo(table_dynamo, body)
+
+            print("Resultado Insert", result_insert)
+
+            return {
+                "statusCode": 201,
+                "body": json.dumps({
+                    "status": True,
+                    "message": json.dumps("El registro se creó correctamente."),
+                    "rowid": uuid
+                })
+            }
+
+        else:
+
+            return {
+                "statusCode": 502,
+                "body": json.dumps({
+                    "status": False,
+                    "message": json.dumps("Error. Este correo ya se encuentra registrado.")
+                })
+            }
+
+    else: 
+
+        return {
+            "statusCode": 502,
+            "body": json.dumps({
+                "status": False,
+                "message": json.dumps(validation["message"])
+            })
+        }

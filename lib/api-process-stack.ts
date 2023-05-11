@@ -5,6 +5,7 @@ import * as iam from 'aws-cdk-lib/aws-iam';
 import * as dynamodb from 'aws-cdk-lib/aws-dynamodb';
 import * as sqs from 'aws-cdk-lib/aws-sqs';
 import * as apigateway from 'aws-cdk-lib/aws-apigateway';
+import * as logs from 'aws-cdk-lib/aws-logs'
 
 
 export class ApiProcessStack extends cdk.Stack {
@@ -30,13 +31,14 @@ export class ApiProcessStack extends cdk.Stack {
       this.queue = this.createQueue(suffixDeveloper);
       this.dynamoTable = this.createDynamoTable(suffixDeveloper);
       
-      const lambdaRegistry = this.createLambdaRegistry(this.queue, this.dynamoTable, cloudwatch_create_log_groups, suffixDeveloper);
-      const lambdaSendTask = this.createLambdaSendTask(this.dynamoTable, cloudwatch_create_log_groups, suffixDeveloper);
+      const lambdaRegistry = this.createLambdaRegistry(this.dynamoTable, cloudwatch_create_log_groups, suffixDeveloper);
+      const lambdaSendTask = this.createLambdaSendTask(this.queue, this.dynamoTable, cloudwatch_create_log_groups, suffixDeveloper);
       const api = this.createApiRest(suffixDeveloper);
+      const auth = this.apiAuthorizer(suffixDeveloper);
 
-      this.addMethodApiLambda(api, 'registry', 'POST', lambdaRegistry, suffixDeveloper);
+      this.addMethodApiLambda(api, 'registry', 'POST', lambdaRegistry, auth, suffixDeveloper);
 
-      this.addMethodApiLambda(api, 'send', 'POST', lambdaSendTask, suffixDeveloper);
+      this.addMethodApiLambda(api, 'send', 'POST', lambdaSendTask, auth, suffixDeveloper);
 
       // const auth = this.apiAuthorizer(suffixDeveloper);
 
@@ -71,13 +73,13 @@ export class ApiProcessStack extends cdk.Stack {
       private createDynamoTable(suffixDeveloper: string){
         return new dynamodb.Table(this, `table-des${suffixDeveloper}`, {
           tableName: `table-des${suffixDeveloper}`,
-          partitionKey: { name: 'email', type: dynamodb.AttributeType.STRING },
+          partitionKey: { name: 'rowid', type: dynamodb.AttributeType.STRING },
           billingMode: dynamodb.BillingMode.PAY_PER_REQUEST,
           removalPolicy: cdk.RemovalPolicy.DESTROY
         });
       }
     
-      private createLambdaRegistry(queue: sqs.Queue, table: dynamodb.Table, cloudwatch: iam.PolicyStatement, suffixDeveloper: string){
+      private createLambdaRegistry(table: dynamodb.Table, cloudwatch: iam.PolicyStatement, suffixDeveloper: string){
         const lambdaRegistryRole = new iam.Role(this, `lambda-role-registry-des-handler${suffixDeveloper}`, {
           assumedBy: new iam.ServicePrincipal('lambda.amazonaws.com'),
           roleName: `lambda-role-registry-des${suffixDeveloper}`,
@@ -87,7 +89,7 @@ export class ApiProcessStack extends cdk.Stack {
         const dynamo_put_item_policy = new iam.PolicyStatement({
           effect: iam.Effect.ALLOW,
           actions:[
-            'dynamodb:PutItem'
+            'dynamodb:PutItem','dynamodb:Query', 'dynamodb:Scan', 'dynamodb:GetItem', 'dynamodb:BatchGetItem'
           ],
           resources:[
               `${table.tableArn}`,
@@ -95,6 +97,42 @@ export class ApiProcessStack extends cdk.Stack {
           ]
         });
     
+        lambdaRegistryRole.addToPolicy(dynamo_put_item_policy);
+        lambdaRegistryRole.addToPolicy(cloudwatch);
+    
+    
+        return new lambda.Function(this, `RegistryDesHandler${suffixDeveloper}`, {
+          functionName: `RegistryDes${suffixDeveloper}`,
+          runtime: lambda.Runtime.PYTHON_3_9,
+          code: lambda.Code.fromAsset('lambda/api-process'),
+          handler: 'registry.lambda_handler',
+          role: lambdaRegistryRole,
+          timeout: cdk.Duration.seconds(20),
+          environment:{
+            "TABLE_NAME": table.tableName
+          }
+        });
+      }
+
+
+      private createLambdaSendTask(queue: sqs.Queue, table: dynamodb.Table, cloudwatch: iam.PolicyStatement, suffixDeveloper: string){
+        const lambdaSendTaskRole = new iam.Role(this, `lambda-role-send-task-des-handler${suffixDeveloper}`, {
+          assumedBy: new iam.ServicePrincipal('lambda.amazonaws.com'),
+          roleName: `lambda-role-send-task-des${suffixDeveloper}`,
+          description: 'Rol para función lambda que envía las ejecuciones de las fotos.',
+        });
+    
+        const dynamo_put_item_policy = new iam.PolicyStatement({
+          effect: iam.Effect.ALLOW,
+          actions:[
+            'dynamodb:PutItem','dynamodb:Query', 'dynamodb:Scan', 'dynamodb:GetItem', 'dynamodb:BatchGetItem'
+          ],
+          resources:[
+              `${table.tableArn}`,
+              `${table.tableArn}/*`
+          ]
+        });
+
         const sqs_put_item_policy = new iam.PolicyStatement({
           effect:iam.Effect.ALLOW,
           actions:[
@@ -105,45 +143,8 @@ export class ApiProcessStack extends cdk.Stack {
           ]
         });
     
-        lambdaRegistryRole.addToPolicy(dynamo_put_item_policy);
-        lambdaRegistryRole.addToPolicy(sqs_put_item_policy);
-        lambdaRegistryRole.addToPolicy(cloudwatch);
-    
-    
-        return new lambda.Function(this, `RedistryDesHandler${suffixDeveloper}`, {
-          functionName: `RedistryDes${suffixDeveloper}`,
-          runtime: lambda.Runtime.PYTHON_3_9,
-          code: lambda.Code.fromAsset('lambda/api-process'),
-          handler: 'registry.lambda_handler',
-          role: lambdaRegistryRole,
-          timeout: cdk.Duration.seconds(20),
-          environment:{
-            "TABLE_NAME": table.tableName,
-            "QUEUE_ARN": queue.queueArn
-          }
-        });
-      }
-
-
-      private createLambdaSendTask(table: dynamodb.Table, cloudwatch: iam.PolicyStatement, suffixDeveloper: string){
-        const lambdaSendTaskRole = new iam.Role(this, `lambda-role-send-task-des-handler${suffixDeveloper}`, {
-          assumedBy: new iam.ServicePrincipal('lambda.amazonaws.com'),
-          roleName: `lambda-role-send-task-des${suffixDeveloper}`,
-          description: 'Rol para función lambda que envía las ejecuciones de las fotos.',
-        });
-    
-        const dynamo_put_item_policy = new iam.PolicyStatement({
-          effect: iam.Effect.ALLOW,
-          actions:[
-            'dynamodb:PutItem'
-          ],
-          resources:[
-              `${table.tableArn}`,
-              `${table.tableArn}/*`
-          ]
-        });
-    
         lambdaSendTaskRole.addToPolicy(dynamo_put_item_policy);
+        lambdaSendTaskRole.addToPolicy(sqs_put_item_policy);
         lambdaSendTaskRole.addToPolicy(cloudwatch);
     
     
@@ -155,26 +156,41 @@ export class ApiProcessStack extends cdk.Stack {
           role: lambdaSendTaskRole,
           timeout: cdk.Duration.seconds(20),
           environment:{
-            "TABLE_NAME": table.tableName
+            "TABLE_NAME": table.tableName,
+            "QUEUE_URL": queue.queueUrl
           }
         });
       }
 
       private createApiRest(suffixDeveloper: string){
+
+        const logGroup = new logs.LogGroup(this, `log-group-backend-des${suffixDeveloper}`, {
+          logGroupName: `/aws/api-gateway/backend-des${suffixDeveloper}`,
+          retention: logs.RetentionDays.ONE_WEEK,
+          removalPolicy: cdk.RemovalPolicy.DESTROY
+        });
+
         return new apigateway.RestApi(this, `backend-des${suffixDeveloper}`, {
             restApiName: `backend-des${suffixDeveloper}`,
             description: 'Api para backend en DES 2023',
-            endpointTypes: [apigateway.EndpointType.REGIONAL]
+            endpointTypes: [apigateway.EndpointType.REGIONAL],
+            deployOptions: {
+              accessLogDestination: new apigateway.LogGroupLogDestination(logGroup),
+              accessLogFormat: apigateway.AccessLogFormat.clf(),
+              dataTraceEnabled: true,
+              loggingLevel: apigateway.MethodLoggingLevel.ERROR, // Habilitar logs de nivel de error
+              stageName: 'prod',
+            }
         });
       }
 
-      private addMethodApiLambda(api: apigateway.RestApi, resource: string, method: string, lambda: lambda.Function, suffixDeveloper: string){
+      private addMethodApiLambda(api: apigateway.RestApi, resource: string, method: string, lambda: lambda.Function, auth: apigateway.RequestAuthorizer, suffixDeveloper: string){
         api.root
         .addResource(resource)
         .addMethod(
             method, 
             new apigateway.LambdaIntegration(lambda),
-            {}
+            {authorizer: auth}
         );
 
         lambda.addPermission(`ApiGatewayInvoke${resource}${suffixDeveloper}`, {

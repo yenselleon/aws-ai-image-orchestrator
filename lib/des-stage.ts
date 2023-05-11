@@ -26,9 +26,7 @@ export class DesStage extends Stage {
 
     new BucketStack(this, `BucketStack`, { tags: { ...commonTags, stack: "BucketStack" }, bucketImagesName, bucketDataName});
     
-    const apiProcessStack = new ApiProcessStack(this, 'ApiProcessStackDaquino',{}, '-daquino');
-
-    new ApiProcessStack(this, 'ApiProcessStackGojeda',{}, '-gojeda');
+    const apiProcessStack = new ApiProcessStack(this, 'ApiProcessStack',{});
 
     new ServerlessStack(this, 'ServerlessStack', 
       {
@@ -39,14 +37,18 @@ export class DesStage extends Stage {
     );
 
     new ApiGatewayStack(this,'ApiGatewayStack', {bucketImagesName:bucketImagesName});
-      
     
+
+    
+    new ApiProcessStack(this, 'ApiProcessStackGojeda',{}, '-gojeda');
+
+    const apiProcessStackDaquino = new ApiProcessStack(this, 'ApiProcessStackDaquino',{}, '-daquino');
 
     new ServerlessStack(this, 'ServerlessStackOjeda', 
       {
         bucketImagesName:bucketImagesName,
         bucketDataName:bucketDataName,
-        apiProcessStack: apiProcessStack
+        apiProcessStack: apiProcessStackDaquino
       }
       , '-gdoc'
     )
@@ -57,7 +59,7 @@ export class DesStage extends Stage {
       {
         bucketImagesName:bucketImagesName,
         bucketDataName:bucketDataName,
-        apiProcessStack: apiProcessStack
+        apiProcessStack: apiProcessStackDaquino
       },
       '-daquino'
     )
