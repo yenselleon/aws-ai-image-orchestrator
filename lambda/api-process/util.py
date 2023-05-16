@@ -1,6 +1,7 @@
 import boto3
 import uuid
 import json
+import random
 
 def validation_nulls(dictionary, keys_validation_list):
     """
@@ -70,3 +71,58 @@ def put_sqs(queueUrl, body):
     """
     sqs = boto3.client('sqs', region_name='eu-west-1')
     return sqs.send_message(QueueUrl=queueUrl, MessageBody=json.dumps(body),MessageGroupId=body["rowid"])
+
+
+def generate_token():
+    numero = random.randint(0, 999999)  
+    numero_formateado = str(numero).zfill(6)
+    return numero_formateado
+
+def send_mail(email, name, code):
+
+    #arn:aws:iam::059778066315:role/rol-des
+    sts_client = boto3.client('sts')
+    
+    # asumir el rol de la cuenta A
+    assumed_role = sts_client.assume_role(
+        RoleArn='arn:aws:iam::059778066315:role/rol-des',
+        RoleSessionName='ses_session'
+    )
+
+    # crear una nueva sesión de boto3 con las credenciales de la cuenta A
+    session = boto3.Session(
+        aws_access_key_id=assumed_role['Credentials']['AccessKeyId'],
+        aws_secret_access_key=assumed_role['Credentials']['SecretAccessKey'],
+        aws_session_token=assumed_role['Credentials']['SessionToken']
+    )
+    
+    # usar el cliente SES con la nueva sesión
+    ses_client = session.client('ses', region_name='us-west-2')
+
+    response = ses_client.send_email(
+        Source='emailsender@initiumsoft.com',
+        Destination={
+            'ToAddresses': [
+                email,
+            ],
+        },
+        Message={
+            'Subject': {
+                'Data': 'Código de aplicación Cartoon',
+            },
+            'Body': {
+                'Html': {
+                    'Data': f'''
+                    <html>
+                        <body>
+                            <h1>Hola {name}!</h1> 
+                            <p>Este es tu codigo OTP</p>
+                            <p>{code}</p>
+                        </body>
+                    </html>
+                    ''',
+                },
+            }
+        }
+    )
+    return response

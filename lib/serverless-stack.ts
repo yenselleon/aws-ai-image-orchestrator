@@ -5,12 +5,12 @@ import * as iam from 'aws-cdk-lib/aws-iam';
 import * as sfn from 'aws-cdk-lib/aws-stepfunctions';
 import * as tasks from 'aws-cdk-lib/aws-stepfunctions-tasks';
 import * as apigatewayv2 from 'aws-cdk-lib/aws-apigatewayv2';
-import { ApiProcessStack } from "./api-process-stack";
+import { DesProcessStack } from "./des-process-stack";
 
 interface ServerlessStackProps extends cdk.StackProps {
   bucketImagesName: string,
   bucketDataName: string,
-  apiProcessStack: ApiProcessStack
+  apiProcessStack: DesProcessStack
 }
 
 export class ServerlessStack extends cdk.Stack {

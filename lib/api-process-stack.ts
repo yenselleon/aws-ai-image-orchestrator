@@ -1,12 +1,11 @@
 import * as cdk from 'aws-cdk-lib';
-import * as lambda from 'aws-cdk-lib/aws-lambda';
 import { Construct } from 'constructs';
+import * as lambda from 'aws-cdk-lib/aws-lambda';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import * as dynamodb from 'aws-cdk-lib/aws-dynamodb';
 import * as sqs from 'aws-cdk-lib/aws-sqs';
 import * as apigateway from 'aws-cdk-lib/aws-apigateway';
-import * as logs from 'aws-cdk-lib/aws-logs'
-
+import * as logs from 'aws-cdk-lib/aws-logs';
 
 export class ApiProcessStack extends cdk.Stack {
 
@@ -39,11 +38,6 @@ export class ApiProcessStack extends cdk.Stack {
       this.addMethodApiLambda(api, 'registry', 'POST', lambdaRegistry, auth, suffixDeveloper);
 
       this.addMethodApiLambda(api, 'send', 'POST', lambdaSendTask, auth, suffixDeveloper);
-
-      // const auth = this.apiAuthorizer(suffixDeveloper);
-
-        // this.addRouteInsert(apiGateway, auth, suffixDeveloper);
-        // this.addRouteInsert(apiGateway, suffixDeveloper);
 
     }
 
@@ -190,7 +184,19 @@ export class ApiProcessStack extends cdk.Stack {
         .addMethod(
             method, 
             new apigateway.LambdaIntegration(lambda),
-            {authorizer: auth}
+            {
+              authorizer: auth,
+              methodResponses: [
+                {
+                  statusCode: '200',
+                  responseParameters: {
+                    'method.response.header.Access-Control-Allow-Origin': true,
+                    'method.response.header.Access-Control-Allow-Headers': true,
+                    'method.response.header.Access-Control-Allow-Methods': true,
+                  },
+                },
+              ],
+            }
         );
 
         lambda.addPermission(`ApiGatewayInvoke${resource}${suffixDeveloper}`, {
@@ -230,24 +236,4 @@ export class ApiProcessStack extends cdk.Stack {
         });
       }
     
-    // private addRouteInsert(api: apigateway.RestApi, auth: apigateway.RequestAuthorizer, suffixDeveloper: string){
-    //   private addRouteInsert(api: apigateway.RestApi, suffixDeveloper: string){
-    
-    //     const lambdaFunction = lambda.Function.fromFunctionName(
-    //       this,
-    //       `InsertRowDes${suffixDeveloper}`,
-    //       `InsertRowDes${suffixDeveloper}`
-    //   )
-    
-    //     const resource_insert = api.root.addResource('insert');
-    //     // resource_insert.addMethod('POST', new apigateway.LambdaIntegration(lambdaFunction), {authorizer: auth});
-    //     resource_insert.addMethod('POST', new apigateway.LambdaIntegration(lambdaFunction));
-    
-    //     lambdaFunction.addPermission('ApiGatewayInvoke', {
-    //       action: 'lambda:InvokeFunction',
-    //       principal: new iam.ServicePrincipal('apigateway.amazonaws.com'),
-    //       sourceArn: api.arnForExecuteApi(),
-    //     });
-        
-    //   }
 }
