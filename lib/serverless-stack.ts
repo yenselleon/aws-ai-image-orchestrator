@@ -72,6 +72,8 @@ export class ServerlessStack extends cdk.Stack {
     this.createStageInWebSocketApi(WebSocketApi, deployment, suffixDeveloper);
     this.createPermissonToInvokeLambda(LambdaForStatus, WebSocketApi,suffixDeveloper);
 
+    const createLambdaGetUserById = this.createLambdaGetUserById();
+
 
   }
 
@@ -397,4 +399,30 @@ export class ServerlessStack extends cdk.Stack {
     });  
   }
 
+  private createLambdaGetUserById(){
+    const lambdaRole = new iam.Role(this, 'LambdaReadDynamoDBrole', {
+       assumedBy: new iam.ServicePrincipal('lambda.amazonaws.com'),
+     });
+     
+     const dynamoDBPolicy = new iam.PolicyStatement({
+       effect: iam.Effect.ALLOW,
+       actions: [
+         'dynamodb:GetItem',
+       ],
+       resources: [
+         `arn:aws:dynamodb:${cdk.Aws.REGION}:${cdk.Aws.ACCOUNT_ID}:table/table-des`,
+       ],
+     });
+    
+    lambdaRole.addToPolicy(dynamoDBPolicy)
+
+    return  new lambda.Function(this, `getUserById`, {
+      functionName: `getUserById`,
+      runtime: lambda.Runtime.NODEJS_14_X, 
+      code: lambda.Code.fromAsset('lambda/user'),
+      role: lambdaRole,
+      handler: 'getUserbyID.handler'
+    });   
+
+    }
 }
