@@ -58,32 +58,48 @@ def lambda_handler(event, context):
 
                 json_data = json_data[0]
 
-                body["rowid"] = uuid
-                body["photo_processed"] = 1
-                body["name"] = json_data["name"]
-                body["lastname"] = json_data["lastname"]
-                body["email"] = json_data["email"]
-                body["company"] = json_data["company"]
-                body["sector"] = json_data["sector"]
-                body["phone"] = json_data["phone"]
-                body["token"] = json_data["token"]
+                if json_data["photo_processed"] == 1:
 
-                print(body)
-                
-                result_dynamo = put_dynamo(table_dynamo, body)
-                result_sqs = put_sqs(sqs_url, body)
+                    return {
+                        "statusCode": 400,
+                        'headers': headers,
+                        "body": json.dumps({
+                            "status": False,
+                            "message":json.dumps("Ya ha participado anteriormente.")
+                        })
+                    }
 
-                print("Resultado Insert Dynamo", result_dynamo)
-                print("Resultado Insert SQS", result_sqs)
+                else:
 
-                return {
-                    "statusCode": 200,
-                    'headers': headers,
-                    "body": json.dumps({
-                        "status": True,
-                        "message":json.dumps("Se ha enviado la foto correctamente.")
-                    })
-                }
+                    body["rowid"] = uuid
+                    body["photo_processed"] = 1
+                    body["name"] = json_data["name"]
+                    body["lastname"] = json_data["lastname"]
+                    body["email"] = json_data["email"]
+                    body["company"] = json_data["company"]
+                    body["sector"] = json_data["sector"]
+                    body["phone"] = json_data["phone"]
+                    body["token"] = json_data["token"]
+                    body["status_process_id"] = json_data["status_process_id"]
+                    body["status_process_description"] = json_data["status_process_description"]
+                    body["creation_date"] = json_data["creation_date"]
+
+                    print(body)
+                    
+                    result_dynamo = put_dynamo(table_dynamo, body)
+                    result_sqs = put_sqs(sqs_url, body)
+
+                    print("Resultado Insert Dynamo", result_dynamo)
+                    print("Resultado Insert SQS", result_sqs)
+
+                    return {
+                        "statusCode": 200,
+                        'headers': headers,
+                        "body": json.dumps({
+                            "status": True,
+                            "message":json.dumps("Se ha enviado la foto correctamente.")
+                        })
+                    }
 
             else:
 

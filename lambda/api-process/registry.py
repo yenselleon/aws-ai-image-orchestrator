@@ -1,7 +1,7 @@
 from util import validation_nulls, generate_uuid, clean_dictionary, put_dynamo, get_row_dynamo, generate_token, send_mail
 import json
-import base64
 import os
+from datetime import datetime,timedelta
 table_dynamo = os.environ['TABLE_NAME']
 keys_validation_list = [
     "name",
@@ -56,9 +56,14 @@ def lambda_handler(event, context):
             
             if len(row) == 0:
 
+                nowUTC  = datetime.utcnow()
+                nowSpain = nowUTC+timedelta(hours=1)
                 body["rowid"] = uuid
                 body["photo_processed"] = 0
                 body["token"] = generate_token()
+                body["status_process_id"] = 0
+                body["status_process_description"] = "No ha comenzado"
+                body["creation_date"] = nowSpain.strftime('%Y%m%d')
 
                 result_insert = put_dynamo(table_dynamo, body)
 

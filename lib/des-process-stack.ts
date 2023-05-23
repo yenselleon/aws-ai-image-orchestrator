@@ -5,6 +5,10 @@ import * as iam from 'aws-cdk-lib/aws-iam';
 import * as dynamodb from 'aws-cdk-lib/aws-dynamodb';
 import * as sqs from 'aws-cdk-lib/aws-sqs';
 import * as apigateway from 'aws-cdk-lib/aws-apigateway';
+import * as apigatewayv2 from 'aws-cdk-lib/aws-apigatewayv2';
+import * as sfn from 'aws-cdk-lib/aws-stepfunctions';
+import * as tasks from 'aws-cdk-lib/aws-stepfunctions-tasks';
+import * as lambdaEventSources from 'aws-cdk-lib/aws-lambda-event-sources';
 
 interface DesProcessStackProps extends cdk.StackProps {
   bucketImagesName: string,
@@ -42,12 +46,25 @@ export class DesProcessStack extends cdk.Stack {
 
       const lambdaRegistry = this.createLambdaRegistry(dynamoTable, cloudwatch_create_log_groups, suffixDeveloper);
       const lambdaVerifyToken = this.createLambdaVerifyToken(dynamoTable, cloudwatch_create_log_groups, suffixDeveloper);
+      const lambdaUpdateRow = this.createLambdaUpdateRow(dynamoTable, cloudwatch_create_log_groups, suffixDeveloper);
       const lambdaSendTask = this.createLambdaSendTask(queue, dynamoTable, cloudwatch_create_log_groups, suffixDeveloper);
       const auth = this.createLambdaApiAuthorizer(suffixDeveloper);
+      const lambdaProcessRekognition = this.createLambdaRekognitionProcess(props, cloudwatch_create_log_groups, suffixDeveloper);
+      const lambdaProcessData = this.createLambdaDataProcess(props, cloudwatch_create_log_groups, suffixDeveloper);
+      const LambdaForStatus =  this.createLambdaForGetStatus (dynamoTable, cloudwatch_create_log_groups, suffixDeveloper);
 
       /** End Lambda Functions */
 
-      /** Start Apigateway */
+      /** Start Step Function */
+      const stateMachine = this.stateMachineDes(suffixDeveloper, lambdaProcessRekognition, lambdaProcessData, lambdaUpdateRow);
+      /** End Step Function */
+
+      /** Start Lambda with SQS Trigger */
+      this.createLambdaExecutionSF(stateMachine, queue, cloudwatch_create_log_groups, suffixDeveloper);
+      /** End Lambda with SQS Trigger */
+
+      /** Start Apigateway Rest */
+
       const apiGatewayPhotos = this.createAPIGatewayPhotos(suffixDeveloper);
       const s3Integration = this.createS3Integration(props.bucketImagesName, suffixDeveloper);
       this.addS3Endpoint(apiGatewayPhotos, s3Integration, auth);
@@ -56,7 +73,29 @@ export class DesProcessStack extends cdk.Stack {
       this.addMethodApiLambda(apiGatewayPhotos, 'verify', 'POST', lambdaVerifyToken, auth, suffixDeveloper);
       this.addMethodApiLambda(apiGatewayPhotos, 'send', 'POST', lambdaSendTask, auth, suffixDeveloper);
 
-      /** End Apigateway */
+      /** End Apigateway Rest */
+
+      /** Start Apigateway Websocket */
+      const WebSocketApi = this.createWebSocketApi(suffixDeveloper);
+      const websocketIntegration = this.createIntegrationToWebSocketApi(WebSocketApi,LambdaForStatus,suffixDeveloper);
+
+      const deployment =  this.createDeploymentForWebSocket(WebSocketApi,suffixDeveloper);
+
+      const connectRoute = this.createRouteToConnect(WebSocketApi,websocketIntegration,suffixDeveloper);
+      const disconnectRoute = this.createRouteToDisconnect(WebSocketApi,websocketIntegration,suffixDeveloper);
+      const defaultRoute = this.createRouteToDefault(WebSocketApi,websocketIntegration,suffixDeveloper);
+
+      deployment.node.addDependency(connectRoute);
+      deployment.node.addDependency(disconnectRoute);
+      deployment.node.addDependency(defaultRoute);
+
+      this.createStageInWebSocketApi(WebSocketApi, deployment, suffixDeveloper);
+      this.createPermissonToInvokeLambda(LambdaForStatus, WebSocketApi,suffixDeveloper);
+
+      /** End Apigateway Websocket */
+
+      cdk.Tags.of(this).add("Project", "Digital Enterprise Show 2023");
+      cdk.Tags.of(this).add("suffixDeveloper", suffixDeveloper);
 
     }
 
@@ -177,12 +216,6 @@ export class DesProcessStack extends cdk.Stack {
   
     }
 
-    private createApiGatewayData(suffixDeveloper: string){
-      return new apigateway.RestApi(this, `des-api-project-data${suffixDeveloper}`, {
-        restApiName: `Api proyecto DES data ${suffixDeveloper}`,
-      });
-    }
-
     private addMethodApiLambda(api: apigateway.RestApi, resourceString: string, method: string, lambdaFunction: lambda.Function, auth: apigateway.RequestAuthorizer, suffixDeveloper: string){
       const resource = api.root.addResource(resourceString);
 
@@ -217,6 +250,70 @@ export class DesProcessStack extends cdk.Stack {
       
       resource.addMethod(method, lambdaIntegration, {authorizer: auth});
 
+    }
+
+    private createWebSocketApi(suffixDeveloper: string){
+      return new apigatewayv2.CfnApi(this, `WebSocketApiV1${suffixDeveloper}`, {
+        name:`WebSocketApiV1${suffixDeveloper}`,
+        protocolType: `WEBSOCKET`,
+        routeSelectionExpression: '$request.body.action',
+        });
+    }
+
+    private createIntegrationToWebSocketApi( websocketApi: any, websocketHandler: any, suffixDeveloper: string){
+      return  new apigatewayv2.CfnIntegration(this, `WebSocketIntegration${suffixDeveloper}`, {
+        apiId: websocketApi.ref,
+        integrationType: 'AWS_PROXY',
+        integrationUri: `arn:${cdk.Aws.PARTITION}:apigateway:${cdk.Aws.REGION}:lambda:path/2015-03-31/functions/${websocketHandler.functionArn}/invocations`,
+        });
+    }
+
+    private createDeploymentForWebSocket(websocketApi: any, suffixDeveloper: string){
+      return new apigatewayv2.CfnDeployment(this, `Deployment${suffixDeveloper}`, {
+        apiId: websocketApi.ref,
+        });
+    }
+
+    private createRouteToConnect(websocketApi: any , websocketIntegration: any, suffixDeveloper: string){
+      return new apigatewayv2.CfnRoute(this, `ConnectRoute${suffixDeveloper}`, {
+        apiId: websocketApi.ref,
+        routeKey: 'CONNECT',
+        target: `integrations/${websocketIntegration.ref}`,
+        });
+    }
+
+    private createRouteToDisconnect(websocketApi: any , websocketIntegration: any, suffixDeveloper: string){
+     return new apigatewayv2.CfnRoute(this, `DisconnectRoute${suffixDeveloper}`, {
+        apiId: websocketApi.ref,
+        routeKey: 'DISCONNECT',
+        target: `integrations/${websocketIntegration.ref}`,
+        });
+    }
+
+    private createRouteToDefault(websocketApi: any , websocketIntegration: any, suffixDeveloper: string){
+     return  new apigatewayv2.CfnRoute(this, `DefaultRoute${suffixDeveloper}`, {
+        apiId: websocketApi.ref,
+        routeKey: 'DEFAULT',
+        target: `integrations/${websocketIntegration.ref}`,
+        });
+    }
+
+    private createStageInWebSocketApi(websocketApi: any , deployment: any, suffixDeveloper: string){
+      return new apigatewayv2.CfnStage(this, `WebSocketStage${suffixDeveloper}`, {
+         apiId: websocketApi.ref,
+         deploymentId: deployment.ref,
+         stageName: 'dev',
+         autoDeploy: true,
+         });
+     }
+
+     private createPermissonToInvokeLambda(websocketHandler: lambda.Function, websocketApi: any, suffixDeveloper: string){
+      new lambda.CfnPermission(this, `InvokePermission${suffixDeveloper}`, {
+        action: 'lambda:InvokeFunction',
+        functionName: websocketHandler.functionArn,
+        principal: `apigateway.${cdk.Aws.URL_SUFFIX}`,
+        sourceArn: `arn:${cdk.Aws.PARTITION}:execute-api:${cdk.Aws.REGION}:${cdk.Aws.ACCOUNT_ID}:${websocketApi.ref}/*`,
+      });
     }
 
     /******************************************************/
@@ -262,7 +359,7 @@ export class DesProcessStack extends cdk.Stack {
         removalPolicy: cdk.RemovalPolicy.DESTROY
       });
 
-    }
+    } 
 
     /******************************************************/
     /******************************************************/
@@ -271,13 +368,6 @@ export class DesProcessStack extends cdk.Stack {
     /******************************************************/
 
     private createLambdaRegistry(table: dynamodb.Table, cloudwatch: iam.PolicyStatement, suffixDeveloper: string){
-
-      // const lambdaRegistryRole = new iam.Role(this, `lambda-role-registry-des-handler${suffixDeveloper}`, {
-      //   assumedBy: new iam.ServicePrincipal('lambda.amazonaws.com'),
-      //   roleName: `lambda-role-registry-des${suffixDeveloper}`,
-      //   description: 'Rol para función lambda que ingresa registros en sqs y dynamodb.',
-      // });
-
 
       const lambdaRegistryRole = new iam.Role(this, `lambda-role-registry-des-handler${suffixDeveloper}`, {
         assumedBy: new iam.ServicePrincipal('lambda.amazonaws.com'),
@@ -308,19 +398,7 @@ export class DesProcessStack extends cdk.Stack {
           })
         }
       });
-  
-      // const dynamo_put_item_policy = new iam.PolicyStatement({
-      //   effect: iam.Effect.ALLOW,
-      //   actions:[
-      //     'dynamodb:PutItem','dynamodb:Query', 'dynamodb:Scan', 'dynamodb:GetItem', 'dynamodb:BatchGetItem'
-      //   ],
-      //   resources:[
-      //       `${table.tableArn}`,
-      //       `${table.tableArn}/*`
-      //   ]
-      // });
-  
-      // lambdaRegistryRole.addToPolicy(dynamo_put_item_policy);
+
       lambdaRegistryRole.addToPolicy(cloudwatch);
   
   
@@ -368,6 +446,44 @@ export class DesProcessStack extends cdk.Stack {
         code: lambda.Code.fromAsset('lambda/api-process'),
         handler: 'verify_token.lambda_handler',
         role: lambdaVerifyTokenRole,
+        timeout: cdk.Duration.seconds(20),
+        environment:{
+          "TABLE_NAME": table.tableName
+        },
+        logRetention: cdk.aws_logs.RetentionDays.ONE_WEEK
+      });
+
+    }
+
+    private createLambdaUpdateRow(table: dynamodb.Table, cloudwatch: iam.PolicyStatement, suffixDeveloper: string){
+
+      const lambdaUpdateRowRole = new iam.Role(this, `lambda-role-update-row-des-handler${suffixDeveloper}`, {
+        assumedBy: new iam.ServicePrincipal('lambda.amazonaws.com'),
+        roleName: `lambda-role-update-row-des${suffixDeveloper}`,
+        description: 'Rol para función lambda que actualiza el registro en dynamodb.',
+      });
+  
+      const dynamo_put_item_policy = new iam.PolicyStatement({
+        effect: iam.Effect.ALLOW,
+        actions:[
+          'dynamodb:PutItem','dynamodb:Query', 'dynamodb:Scan', 'dynamodb:GetItem', 'dynamodb:BatchGetItem'
+        ],
+        resources:[
+            `${table.tableArn}`,
+            `${table.tableArn}/*`
+        ]
+      });
+  
+      lambdaUpdateRowRole.addToPolicy(dynamo_put_item_policy);
+      lambdaUpdateRowRole.addToPolicy(cloudwatch);
+  
+  
+      return new lambda.Function(this, `UpdateRowDesHandler${suffixDeveloper}`, {
+        functionName: `UpdateRowDes${suffixDeveloper}`,
+        runtime: lambda.Runtime.PYTHON_3_9,
+        code: lambda.Code.fromAsset('lambda/api-process'),
+        handler: 'update_row.lambda_handler',
+        role: lambdaUpdateRowRole,
         timeout: cdk.Duration.seconds(20),
         environment:{
           "TABLE_NAME": table.tableName
@@ -459,4 +575,288 @@ export class DesProcessStack extends cdk.Stack {
       });
       
     }
+
+    private createLambdaRekognitionProcess(props: DesProcessStackProps, cloudwatch: iam.PolicyStatement, suffixDeveloper: string){
+      /* 
+        //////////////////////////////////////
+        Star Lambda Process Image Rekognition 
+        /////////////////////////////////////
+      */
+  
+        const lambdaImageProcessRekognitionRole = new iam.Role(this, `lambda-role-process-rekognition-des-handler${suffixDeveloper}`, {
+          assumedBy: new iam.ServicePrincipal('lambda.amazonaws.com'),
+          roleName: `lambda-role-process-rekognition-des${suffixDeveloper}`,
+          description: 'Rol para función lambda para inicializar la deteccion de rostros con rekognition',
+          managedPolicies:[
+            iam.ManagedPolicy.fromAwsManagedPolicyName('AmazonRekognitionReadOnlyAccess'),
+            iam.ManagedPolicy.fromAwsManagedPolicyName('AmazonS3ReadOnlyAccess')
+          ]
+        });
+    
+        const rekognition_process_image_policy = new iam.PolicyStatement({
+          effect: iam.Effect.ALLOW,
+          actions: [
+              "rekognition:DetectFaces",
+              "s3:Get",
+              "s3-object-lambda:Get*",
+              "s3-object-lambda:List*",
+          ],
+          resources: [
+            `arn:aws:s3:::${props.bucketImagesName}`,
+          ]
+        });
+    
+        lambdaImageProcessRekognitionRole.addToPolicy(rekognition_process_image_policy);
+        lambdaImageProcessRekognitionRole.addToPolicy(cloudwatch);
+    
+        return new lambda.Function(this, `ProcessRekognitionDesHandler${suffixDeveloper}`, {
+          functionName: `ProcessRekognitionDes${suffixDeveloper}`,
+          runtime: lambda.Runtime.NODEJS_18_X,    // execution environment
+          code: lambda.Code.fromAsset('lambda/rekognition'),  // code loaded from "lambda" directory
+          handler: 'process-image-rekognition.handler',         // file is "upload-image", function is "handler"
+          role: lambdaImageProcessRekognitionRole,
+          environment: {
+            BUCKET_IMAGES_NAME: props.bucketImagesName
+          }
+        });
+    
+        /*
+          ////////////////////////////////// 
+          End Lambda Process Image Rekognition 
+          /////////////////////////////////
+        */
+  
+    }
+    
+    private createLambdaDataProcess(props: DesProcessStackProps, cloudwatch: iam.PolicyStatement, suffixDeveloper: string) {
+      /* Star Lambda Process Data */
+  
+      // // The objetive for this lambda is process data result 
+      // // of process picture with Rekognition and save in format parquet
+      // // onto S3 Bucket with a Glue Data Catalog
+
+      /** Layers **/
+      //This layer contains the AWS Wrangler library for Python 3.9
+      const awswrangle_layer = lambda.LayerVersion.fromLayerVersionArn(
+        this,
+        `awsdatawrangler${suffixDeveloper}`,
+        "arn:aws:lambda:eu-west-1:336392948345:layer:AWSDataWrangler-Python39:5"
+      );
+    /** End Layers **/
+  
+      const lambdaProcessDataRole = new iam.Role(this, `lambda-role-process-data-des-handler${suffixDeveloper}`, {
+        assumedBy: new iam.ServicePrincipal('lambda.amazonaws.com'),
+        roleName: `lambda-role-process-data-des${suffixDeveloper}`,
+        description: 'Rol para función lambda que es utilizada para backend',
+      });
+  
+      const s3_inline_policy_data_put = new iam.PolicyStatement({
+        effect: iam.Effect.ALLOW,
+        actions: [
+            "s3:ListBucket",
+            "s3:PutObject",
+            "s3:DeleteObject"
+        ],
+        resources: [
+          `arn:aws:s3:::${props.bucketDataName}`,
+          `arn:aws:s3:::${props.bucketDataName}/*`
+        ]
+      });
+  
+      const glue_inline_policy_data_put = new iam.PolicyStatement({
+        effect: iam.Effect.ALLOW,
+        actions: [
+            "glue:GetTable",
+            "glue:CreateTable",
+            "glue:BatchCreatePartition"
+        ],
+        resources: [
+          `arn:aws:glue:${cdk.Stack.of(this).region}:${cdk.Stack.of(this).account}:catalog`,
+          `arn:aws:glue:${cdk.Stack.of(this).region}:${cdk.Stack.of(this).account}:database/des`,
+          `arn:aws:glue:${cdk.Stack.of(this).region}:${cdk.Stack.of(this).account}:database/des/*`
+        ]
+      });
+  
+      lambdaProcessDataRole.addToPolicy(s3_inline_policy_data_put);
+      lambdaProcessDataRole.addToPolicy(glue_inline_policy_data_put);
+      lambdaProcessDataRole.addToPolicy(cloudwatch);
+  
+  
+      return new lambda.Function(this, `ProcessDataDesHandler${suffixDeveloper}`, {
+        functionName: `ProcessDataDes${suffixDeveloper}`,
+        runtime: lambda.Runtime.PYTHON_3_9,
+        code: lambda.Code.fromAsset('lambda/data'),
+        handler: 'lambda_function.lambda_handler',
+        role: lambdaProcessDataRole,
+        layers:[awswrangle_layer],
+        memorySize: 256,
+        timeout: cdk.Duration.minutes(1),
+        environment:{
+          "GLUE_DATABASE": "des",
+          "GLUE_TABLE": "test_data",
+          "DESTINATION_BUCKET": props.bucketDataName,
+          "DESTINATION_PREFIX": "test_data"
+        }
+      });
+      /* End Lambda Process Data */
+  
+    }
+
+    private createLambdaExecutionSF(stepFunction: sfn.StateMachine, queue: sqs.Queue, cloudwatch: iam.PolicyStatement, suffixDeveloper: string) {
+      /* Star Lambda Execute Step Function */
+  
+      // The objetive for this lambda is execute the 
+      // step function for the orquestation
+  
+      const lambdaExecutionSFRole = new iam.Role(this, `lambda-role-execution-sf-des-handler${suffixDeveloper}`, {
+        assumedBy: new iam.ServicePrincipal('lambda.amazonaws.com'),
+        roleName: `lambda-role-execution-sf-des${suffixDeveloper}`,
+        description: 'Rol para función lambda que ejecuta step function',
+      });
+  
+      const state_machine_execution_policy = new iam.PolicyStatement({
+        effect: iam.Effect.ALLOW,
+        actions: [
+          "states:StartExecution",
+          "states:StartSyncExecution"
+        ],
+        resources: [
+          `${stepFunction.stateMachineArn}`
+        ]
+      });
+
+      const sqs_policy = new iam.PolicyStatement({
+        effect: iam.Effect.ALLOW,
+        actions: [
+          "sqs:*"
+        ],
+        resources: [
+          `${queue.queueArn}`
+        ]
+      });
+  
+  
+      lambdaExecutionSFRole.addToPolicy(state_machine_execution_policy);
+      lambdaExecutionSFRole.addToPolicy(sqs_policy)
+      lambdaExecutionSFRole.addToPolicy(cloudwatch);
+  
+  
+      const lambdaExecute =  new lambda.Function(this, `StepFunctionExecutionDesHandler${suffixDeveloper}`, {
+        functionName: `StepFunctionExecutionDes${suffixDeveloper}`,
+        runtime: lambda.Runtime.PYTHON_3_9,
+        code: lambda.Code.fromAsset('lambda/stepfunction'),
+        handler: 'execution.lambda_handler',
+        role: lambdaExecutionSFRole,
+        timeout: cdk.Duration.seconds(10),
+        environment:{
+          "ARN_STEP_FUNCTION": stepFunction.stateMachineArn
+        }
+      });
+
+
+      lambdaExecute.addEventSource(new lambdaEventSources.SqsEventSource(queue, {
+        batchSize: 1  // Evita que se reintenten los mensajes en caso de error
+      }));
+  
+      /* End Lambda Execute Step Function */
+  
+      
+    }
+
+    private createLambdaForGetStatus(table: dynamodb.Table, cloudwatch: iam.PolicyStatement, suffixDeveloper: string){
+
+      const lambdaVerifyTokenRole = new iam.Role(this, `lambda-role-get-status-des-handler${suffixDeveloper}`, {
+        assumedBy: new iam.ServicePrincipal('lambda.amazonaws.com'),
+        roleName: `lambda-role-get-status-des${suffixDeveloper}`,
+        description: 'Rol para función lambda que verifica token de usuario en dynamodb.',
+      });
+  
+      const dynamo_put_item_policy = new iam.PolicyStatement({
+        effect: iam.Effect.ALLOW,
+        actions:[
+          'dynamodb:Scan'
+        ],
+        resources:[
+            `${table.tableArn}`,
+            `${table.tableArn}/*`
+        ]
+      });
+
+      lambdaVerifyTokenRole.addToPolicy(dynamo_put_item_policy);
+      lambdaVerifyTokenRole.addToPolicy(cloudwatch);
+
+      return  new lambda.Function(this, `getStatusLambda${suffixDeveloper}`, {
+        functionName: `getStatusLambda${suffixDeveloper}`,
+        runtime: lambda.Runtime.NODEJS_14_X, 
+        code: lambda.Code.fromAsset('lambda/web-socket'),
+        handler: 'getStatusLambda.handler'
+      });     
+    }
+
+    /******************************************************/
+    /******************************************************/
+    /*********** START STATE MACHINE *******************/
+    /******************************************************/
+    /******************************************************/
+
+    private stateMachineDes(suffixDeveloper: string, lambdaProcessRekognition: lambda.Function, lambdaProcessData: lambda.Function, lambdaUpdateRow: lambda.Function) {
+      const stateMachineRole = new iam.Role(this, `state-machine-role-des-handler${suffixDeveloper}`, {
+          assumedBy: new iam.ServicePrincipal('states.amazonaws.com'),
+          roleName: `statemachine-role-des-handler${suffixDeveloper}`,
+          managedPolicies: [
+              iam.ManagedPolicy.fromAwsManagedPolicyName('AWSLambda_FullAccess')
+          ]
+      });
+
+      const passProcessImage1= new sfn.Pass(this, `Agregar datos a actualizar paso 1${suffixDeveloper}`, {
+      result: sfn.Result.fromObject({
+          process_id: 1,
+          process_description: "Procesando en AWS Rekognition"
+        }),
+        resultPath: '$.change',
+      });
+
+      const updateProcessImage2 = new tasks.LambdaInvoke(this, `Actualizar registro a id 1${suffixDeveloper}`, {
+        lambdaFunction: lambdaUpdateRow,
+        inputPath: "$",
+        outputPath: "$",
+        resultPath: "$",
+      })
+  
+      const waitProcessImage3 = new tasks.LambdaInvoke(this,`Procesando imagen${suffixDeveloper}`, {
+        lambdaFunction: lambdaProcessRekognition,
+        inputPath: "$.Payload",
+        outputPath: "$",
+        resultPath: "$",   
+      });
+  
+      const waitProcessData4 = new tasks.LambdaInvoke(this,`Procesando datos${suffixDeveloper}`, {
+        lambdaFunction: lambdaProcessData,
+        inputPath: "$",
+        outputPath: "$",
+        resultPath: "$",   
+      });
+  
+      const waitConvertImage5 = new sfn.Wait(this, `Convirtiendo imagen${suffixDeveloper}`, {
+        time: sfn.WaitTime.duration(cdk.Duration.minutes(1))
+      });
+
+      const waitSendCartoon6 = new sfn.Wait(this, `Enviando cartoon${suffixDeveloper}`, {
+        time: sfn.WaitTime.duration(cdk.Duration.minutes(1))
+      });
+      
+  
+      return new sfn.StateMachine(this, `state-machine-des${suffixDeveloper}`, {
+        stateMachineType: sfn.StateMachineType.STANDARD,
+        stateMachineName: `state-machine-des${suffixDeveloper}`,
+        role: stateMachineRole,
+        definition: passProcessImage1
+        .next(updateProcessImage2)
+        .next(waitProcessImage3)
+        .next(waitProcessData4)
+        .next(waitConvertImage5)
+        .next(waitSendCartoon6)
+      });  
+    }
+
 }

@@ -1,41 +1,27 @@
-
 const AWS = require('aws-sdk');
 
-const stepFunctions = new AWS.StepFunctions();
+const dynamodb = new AWS.DynamoDB.DocumentClient();
 
-export async function handler(event) {
 
-  console.log(event);
-  
-  // const connectionId = event.requestContext.connectionId!;
-  // const domainName = event.requestContext.domainName!;
-  // const stage = event.requestContext.stage!;
-  // const message = JSON.parse(event.body!);
-  // const executionArn = message.executionArn;
+exports.handler = async (event) => {
+  try {
+    const statusId = 0; 
+    const tableName = "table-des-daquino";
+    
+    const params = {
+      TableName: tableName,
+      FilterExpression: 'status_process_id <> :statusId',
+      ExpressionAttributeValues: {
+        ':statusId': statusId
+      }
+    };
 
-  // try {
-  //   // Obtiene el estado de la ejecución de la Step Function
-  //   const response = await stepFunctions.describeExecution({
-  //     executionArn
-  //   }).promise();
+    const response = await dynamodb.scan(params).promise();
+    const items = response.Items;
 
-  //   const status = response.status;
-
-  //   // Envía el estado de la ejecución de la Step Function al cliente WebSocket
-  //   const apigwManagementApi = new AWS.ApiGatewayManagementApi({
-  //     apiVersion: Date.now(),
-  //     endpoint: `https://${domainName}/${stage}`
-  //   });
-
-  //   await apigwManagementApi.postToConnection({
-  //     ConnectionId: connectionId,
-  //     Data: JSON.stringify({
-  //       action: 'status',
-  //       executionArn,
-  //       status
-  //     })
-  //   }).promise();
-  // } catch (error) {
-  //   console.error(`Failed to get execution status: ${error}`);
-  // }
-}
+    return items;
+  } catch (error) {
+    console.error(error);
+    throw error;
+  }
+};

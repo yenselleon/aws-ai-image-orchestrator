@@ -6,11 +6,13 @@ export const handler = async(event) => {
     
     try{
         
+      console.log(event);
+
         const params_ = {
               Image: {
                 S3Object: { 
-                  Bucket: "des-images-initium",
-                  Name: "photos/1682742308712.jpg",
+                  Bucket: event["bucket"],
+                  Name: event["prefix"]
                 },
               },
               Attributes: [ 'ALL' ],

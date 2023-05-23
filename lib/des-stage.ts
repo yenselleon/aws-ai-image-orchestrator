@@ -41,49 +41,5 @@ export class DesStage extends Stage {
       bucketDataName:bucketDataName
     }, '-daquino');
 
-    // new ServerlessStack(this, 'ServerlessStack', 
-    //   {
-    //     bucketImagesName:bucketImagesName,
-    //     bucketDataName:bucketDataName,
-    //     DesProcessStack: DesProcessStack
-    //   }
-    // );
-
-    // new ApiGatewayStack(this,'ApiGatewayStack', {bucketImagesName:bucketImagesName});
-
-
-    // new ServerlessStack(this, 'ServerlessStackOjeda', 
-    //   {
-    //     bucketImagesName:bucketImagesName,
-    //     bucketDataName:bucketDataName,
-    //     DesProcessStack: DesProcessStackDaquino
-    //   }
-    //   , '-gdoc'
-    // )
-    
-    // new ServerlessStack(
-    //   this, 
-    //   'ServerlessStackDaquino', 
-    //   {
-    //     bucketImagesName:bucketImagesName,
-    //     bucketDataName:bucketDataName,
-    //     DesProcessStack: DesProcessStackDaquino
-    //   },
-    //   '-daquino'
-    // )
-
-    // new ApiGatewayStack(
-    //   this,
-    //   'ApiGatewayStackDaquino', 
-    //   {
-    //     bucketImagesName:bucketImagesName
-    //   }, 
-    //   '-daquino'
-    // );
-    
-    
-
-    
-
   }
 }
