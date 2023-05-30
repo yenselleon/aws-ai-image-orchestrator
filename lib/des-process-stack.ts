@@ -39,6 +39,8 @@ export class DesProcessStack extends cdk.Stack {
 
       const queue = this.createQueue(suffixDeveloper);
       const dynamoTable = this.createDynamoTable(suffixDeveloper);
+      const connectionsTable = this.createDynamoTableConnections(suffixDeveloper);
+      
 
       /** End SQS and DynamoDB */
 
@@ -51,57 +53,84 @@ export class DesProcessStack extends cdk.Stack {
       const auth = this.createLambdaApiAuthorizer(suffixDeveloper);
       const lambdaProcessRekognition = this.createLambdaRekognitionProcess(props, cloudwatch_create_log_groups, suffixDeveloper);
       const lambdaProcessData = this.createLambdaDataProcess(props, cloudwatch_create_log_groups, suffixDeveloper);
-      const LambdaForStatus =  this.createLambdaForGetStatus (dynamoTable, cloudwatch_create_log_groups, suffixDeveloper);
       const LambdaIA1 = this.createLambdaIA1(cloudwatch_create_log_groups, suffixDeveloper);
       const LambdaIA2 = this.createLambdaIA2(props, cloudwatch_create_log_groups, suffixDeveloper);
       const LambdaIA3 = this.createLambdaIA3(cloudwatch_create_log_groups, suffixDeveloper);
       const LambdaIA4 = this.createLambdaIA4(cloudwatch_create_log_groups, suffixDeveloper);
 
+      const lambdaConnectionsWs = this.createLambdaForConnectionWS(connectionsTable, cloudwatch_create_log_groups, suffixDeveloper);
+      const lambdaDeleteConnections = this.createLambdaForDeleteconnections(connectionsTable, cloudwatch_create_log_groups, suffixDeveloper)
+      
+      
+      
+      
       /** End Lambda Functions */
-
+      
       /** Start Step Function */
       const stateMachine = this.stateMachineDes(suffixDeveloper, lambdaProcessRekognition, lambdaProcessData, lambdaUpdateRow, LambdaIA1, LambdaIA2, LambdaIA3, LambdaIA4);
       /** End Step Function */
-
+      
       /** Start Lambda with SQS Trigger */
       this.createLambdaExecutionSF(stateMachine, queue, cloudwatch_create_log_groups, suffixDeveloper);
       /** End Lambda with SQS Trigger */
-
+      
       /** Start Apigateway Rest */
-
+      
       const apiGatewayPhotos = this.createAPIGatewayPhotos(suffixDeveloper);
       const s3Integration = this.createS3Integration(props.bucketImagesName, suffixDeveloper);
       this.addS3Endpoint(apiGatewayPhotos, s3Integration, auth);
-
+      
       this.addMethodApiLambda(apiGatewayPhotos, 'registry', 'POST', lambdaRegistry, auth, suffixDeveloper);
       this.addMethodApiLambda(apiGatewayPhotos, 'verify', 'POST', lambdaVerifyToken, auth, suffixDeveloper);
       this.addMethodApiLambda(apiGatewayPhotos, 'send', 'POST', lambdaSendTask, auth, suffixDeveloper);
-
+      
       /** End Apigateway Rest */
-
+      
+      
       /** Start Apigateway Websocket */
+      
+      
       const WebSocketApi = this.createWebSocketApi(suffixDeveloper);
-      const websocketIntegration = this.createIntegrationToWebSocketApi(WebSocketApi,LambdaForStatus,suffixDeveloper);
+      
+      const LambdaForStatus =  this.createLambdaForGetStatus (dynamoTable, cloudwatch_create_log_groups, suffixDeveloper,WebSocketApi);
 
-      const deployment =  this.createDeploymentForWebSocket(WebSocketApi,suffixDeveloper);
+      const roleToinvokeLambdaWs = this.createPermissonToInvokeLambda(LambdaForStatus, lambdaConnectionsWs, lambdaDeleteConnections, suffixDeveloper);
 
-      const connectRoute = this.createRouteToConnect(WebSocketApi,websocketIntegration,suffixDeveloper);
-      const disconnectRoute = this.createRouteToDisconnect(WebSocketApi,websocketIntegration,suffixDeveloper);
-      const defaultRoute = this.createRouteToDefault(WebSocketApi,websocketIntegration,suffixDeveloper);
+      const connectedIntegration = this.lambdaIntegrationWebSocket(WebSocketApi, lambdaConnectionsWs, suffixDeveloper, roleToinvokeLambdaWs,'connectedIntegracion');
+
+      const defaultIntegration = this.lambdaIntegrationWebSocket(WebSocketApi, LambdaForStatus, suffixDeveloper, roleToinvokeLambdaWs, 'defaultIntegracion');
+
+      const disconnectIntegration = this.lambdaIntegrationWebSocket(WebSocketApi, lambdaDeleteConnections, suffixDeveloper, roleToinvokeLambdaWs, 'disconnectIntegracion');
+
+
+
+      const deployment = this.createDeploymentForWebSocket(WebSocketApi, suffixDeveloper);
+
+      //Routes websocket
+
+      const connectRoute = this.createRouteToConnect(WebSocketApi, connectedIntegration, suffixDeveloper);
+
+      const defaultRoute = this.createRouteToDefault(WebSocketApi, defaultIntegration, suffixDeveloper);
+
+      const disconnectRoute = this.createRouteToDisconnect(WebSocketApi, disconnectIntegration, suffixDeveloper)
 
       deployment.node.addDependency(connectRoute);
       deployment.node.addDependency(disconnectRoute);
       deployment.node.addDependency(defaultRoute);
 
       this.createStageInWebSocketApi(WebSocketApi, deployment, suffixDeveloper);
-      this.createPermissonToInvokeLambda(LambdaForStatus, WebSocketApi,suffixDeveloper);
 
       /** End Apigateway Websocket */
 
       cdk.Tags.of(this).add("Project", "Digital Enterprise Show 2023");
       cdk.Tags.of(this).add("suffixDeveloper", suffixDeveloper);
 
+      LambdaForStatus.addEventSource(new lambdaEventSources.DynamoEventSource(dynamoTable, {
+        startingPosition: lambda.StartingPosition.TRIM_HORIZON,
+        batchSize: 1,
+      }));
     }
+
 
     /******************************************************/
     /******************************************************/
@@ -114,11 +143,7 @@ export class DesProcessStack extends cdk.Stack {
       return new apigateway.RestApi(this, `des-api-project${suffixDeveloper}`, {
         restApiName: `Api proyecto DES ${suffixDeveloper}`,
         binaryMediaTypes:["image/*"],
-        endpointTypes: [apigateway.EndpointType.REGIONAL],
-        // defaultCorsPreflightOptions: {
-        //   allowOrigins: apigateway.Cors.ALL_ORIGINS,
-        //   allowMethods: apigateway.Cors.ALL_METHODS
-        // }
+        endpointTypes: [apigateway.EndpointType.REGIONAL]
       });
     }
   
@@ -223,7 +248,6 @@ export class DesProcessStack extends cdk.Stack {
     private addMethodApiLambda(api: apigateway.RestApi, resourceString: string, method: string, lambdaFunction: lambda.Function, auth: apigateway.RequestAuthorizer, suffixDeveloper: string){
       const resource = api.root.addResource(resourceString);
 
-      // Add this:
       resource.addMethod('OPTIONS', new apigateway.MockIntegration({
         integrationResponses: [{
           statusCode: '200',
@@ -264,13 +288,16 @@ export class DesProcessStack extends cdk.Stack {
         });
     }
 
-    private createIntegrationToWebSocketApi( websocketApi: any, websocketHandler: any, suffixDeveloper: string){
-      return  new apigatewayv2.CfnIntegration(this, `WebSocketIntegration${suffixDeveloper}`, {
+    private lambdaIntegrationWebSocket( websocketApi: any, websocketHandler: lambda.IFunction, suffixDeveloper: string,  role: iam.Role, name:string){
+      return  new apigatewayv2.CfnIntegration(this, `${name}${suffixDeveloper}`, {
         apiId: websocketApi.ref,
         integrationType: 'AWS_PROXY',
         integrationUri: `arn:${cdk.Aws.PARTITION}:apigateway:${cdk.Aws.REGION}:lambda:path/2015-03-31/functions/${websocketHandler.functionArn}/invocations`,
+        credentialsArn: role.roleArn,
         });
     }
+
+
 
     private createDeploymentForWebSocket(websocketApi: any, suffixDeveloper: string){
       return new apigatewayv2.CfnDeployment(this, `Deployment${suffixDeveloper}`, {
@@ -281,15 +308,15 @@ export class DesProcessStack extends cdk.Stack {
     private createRouteToConnect(websocketApi: any , websocketIntegration: any, suffixDeveloper: string){
       return new apigatewayv2.CfnRoute(this, `ConnectRoute${suffixDeveloper}`, {
         apiId: websocketApi.ref,
-        routeKey: 'CONNECT',
+        routeKey: "$connect",
         target: `integrations/${websocketIntegration.ref}`,
         });
     }
 
     private createRouteToDisconnect(websocketApi: any , websocketIntegration: any, suffixDeveloper: string){
-     return new apigatewayv2.CfnRoute(this, `DisconnectRoute${suffixDeveloper}`, {
+      return new apigatewayv2.CfnRoute(this, `DisconnectRoute${suffixDeveloper}`, {
         apiId: websocketApi.ref,
-        routeKey: 'DISCONNECT',
+        routeKey: "$disconnect",
         target: `integrations/${websocketIntegration.ref}`,
         });
     }
@@ -311,14 +338,30 @@ export class DesProcessStack extends cdk.Stack {
          });
      }
 
-     private createPermissonToInvokeLambda(websocketHandler: lambda.Function, websocketApi: any, suffixDeveloper: string){
-      new lambda.CfnPermission(this, `InvokePermission${suffixDeveloper}`, {
-        action: 'lambda:InvokeFunction',
-        functionName: websocketHandler.functionArn,
-        principal: `apigateway.${cdk.Aws.URL_SUFFIX}`,
-        sourceArn: `arn:${cdk.Aws.PARTITION}:execute-api:${cdk.Aws.REGION}:${cdk.Aws.ACCOUNT_ID}:${websocketApi.ref}/*`,
-      });
-    }
+  private createPermissonToInvokeLambda(connected: lambda.IFunction,  broadcast: lambda.IFunction, disconnected: lambda.IFunction, suffixDeveloper: string,) {
+
+    const role = new iam.Role(this, `apigateway-role-ws-invoke-lambda${suffixDeveloper}`, {
+      assumedBy: new iam.ServicePrincipal("apigateway.amazonaws.com"),
+      roleName: `apigateway-role-ws-invoke-lambda${suffixDeveloper}`,
+      description: 'Rol para función que el websocket pueda invocar las lambdas.'
+    })
+
+    role.addToPolicy(
+      new iam.PolicyStatement({
+        effect: iam.Effect.ALLOW,
+        actions: ['lambda:InvokeFunction'],
+        resources: [
+          connected.functionArn,
+          disconnected.functionArn,
+          broadcast.functionArn
+        ]
+      }))
+
+    return role;
+
+  };
+
+     
 
     /******************************************************/
     /******************************************************/
@@ -360,10 +403,22 @@ export class DesProcessStack extends cdk.Stack {
         tableName: `table-des${suffixDeveloper}`,
         partitionKey: { name: 'rowid', type: dynamodb.AttributeType.STRING },
         billingMode: dynamodb.BillingMode.PAY_PER_REQUEST,
-        removalPolicy: cdk.RemovalPolicy.DESTROY
+        removalPolicy: cdk.RemovalPolicy.DESTROY,
+        stream: dynamodb.StreamViewType.OLD_IMAGE
       });
 
+
     } 
+
+
+    private createDynamoTableConnections(suffixDeveloper: string){
+      return new dynamodb.Table(this, `table-des-ws-connections${suffixDeveloper}`, {
+        tableName: `table-des-ws-connections${suffixDeveloper}`,
+        partitionKey: { name: 'connectionId', type: dynamodb.AttributeType.STRING },
+        billingMode: dynamodb.BillingMode.PAY_PER_REQUEST,
+        removalPolicy: cdk.RemovalPolicy.DESTROY
+      });
+    }
 
     /******************************************************/
     /******************************************************/
@@ -579,6 +634,77 @@ export class DesProcessStack extends cdk.Stack {
       });
       
     }
+    private  createLambdaForConnectionWS(table: dynamodb.Table, cloudwatch: iam.PolicyStatement, suffixDeveloper: string) {
+
+      const lambdaConnectionsWsRole = new iam.Role(this, `lambda-role-ws-connections-des-handler${suffixDeveloper}`, {
+        assumedBy: new iam.ServicePrincipal('lambda.amazonaws.com'),
+        roleName: `lambda-role-ws-connections-des-handler${suffixDeveloper}`,
+        description: 'Rol para función lambda que crea un nuevo item con la connection del websocket.',
+      });
+
+      const dynamo_put_item_policy = new iam.PolicyStatement({
+        effect: iam.Effect.ALLOW,
+        actions:[
+          'dynamodb:PutItem'
+        ],
+        resources:[
+            `${table.tableArn}`,
+            `${table.tableArn}/*`
+        ]
+      });
+
+      lambdaConnectionsWsRole.addToPolicy(dynamo_put_item_policy);
+      lambdaConnectionsWsRole.addToPolicy(cloudwatch);
+
+      return new lambda.Function(this, `ConnectionsWsLambda${suffixDeveloper}`, {
+        functionName: `ConnectionsWsLambda${suffixDeveloper}`,
+        runtime: lambda.Runtime.NODEJS_14_X, 
+        code: lambda.Code.fromAsset('lambda/web-socket/connected'),
+        handler: 'wsConnections.handler',
+        role: lambdaConnectionsWsRole,
+        environment:{
+          "TABLE_NAME": table.tableName,
+        },
+        logRetention: cdk.aws_logs.RetentionDays.ONE_WEEK
+      });
+      
+    }
+
+    private createLambdaForDeleteconnections(table: dynamodb.Table, cloudwatch: iam.PolicyStatement, suffixDeveloper: string) {
+
+      const lambdaDisconnectionsWsRole = new iam.Role(this, `lambda-role-ws-disconnect-des-handler${suffixDeveloper}`, {
+        assumedBy: new iam.ServicePrincipal('lambda.amazonaws.com'),
+        roleName: `lambda-role-ws-disconnect-des-handler${suffixDeveloper}`,
+        description: 'Rol para función lambda que elimina un item con la connection del websocket.',
+      });
+
+      const dynamo_delete_item_policy = new iam.PolicyStatement({
+        effect: iam.Effect.ALLOW,
+        actions:[
+          "dynamodb:DeleteItem"
+        ],
+        resources:[
+            `${table.tableArn}`,
+            `${table.tableArn}/*`
+        ]
+      });
+
+      lambdaDisconnectionsWsRole.addToPolicy(dynamo_delete_item_policy);
+      lambdaDisconnectionsWsRole.addToPolicy(cloudwatch);
+
+      return new lambda.Function(this, `DisconnectionsWsLambda${suffixDeveloper}`, {
+        functionName: `DisconnectionsWsLambda${suffixDeveloper}`,
+        runtime: lambda.Runtime.NODEJS_14_X, 
+        code: lambda.Code.fromAsset('lambda/web-socket/disconnected'),
+        handler: 'disconnectedLambda.handler',
+        role: lambdaDisconnectionsWsRole,
+        environment:{
+          "TABLE_NAME": table.tableName,
+        },
+        logRetention: cdk.aws_logs.RetentionDays.ONE_WEEK
+      });
+      
+    }
 
     private createLambdaRekognitionProcess(props: DesProcessStackProps, cloudwatch: iam.PolicyStatement, suffixDeveloper: string){
       /* 
@@ -769,33 +895,42 @@ export class DesProcessStack extends cdk.Stack {
       
     }
 
-    private createLambdaForGetStatus(table: dynamodb.Table, cloudwatch: iam.PolicyStatement, suffixDeveloper: string){
+    private createLambdaForGetStatus(table: dynamodb.Table, cloudwatch: iam.PolicyStatement, suffixDeveloper: string, websocketApi: apigatewayv2.CfnApi){
 
-      const lambdaVerifyTokenRole = new iam.Role(this, `lambda-role-get-status-des-handler${suffixDeveloper}`, {
+      const lambdaGetStatusRol = new iam.Role(this, `lambda-role-get-status-des-handler${suffixDeveloper}`, {
         assumedBy: new iam.ServicePrincipal('lambda.amazonaws.com'),
         roleName: `lambda-role-get-status-des${suffixDeveloper}`,
-        description: 'Rol para función lambda que verifica token de usuario en dynamodb.',
+        description: 'Rol para función lambda que busca el status de los usuarios en DynamoDB.',
       });
   
       const dynamo_put_item_policy = new iam.PolicyStatement({
         effect: iam.Effect.ALLOW,
         actions:[
-          'dynamodb:Scan'
+          'dynamodb:Scan',
+          "execute-api:Invoke",
+          "execute-api:ManageConnections"
         ],
         resources:[
             `${table.tableArn}`,
-            `${table.tableArn}/*`
+            `${table.tableArn}/*`,
+            'arn:aws:dynamodb:eu-west-1:575492523783:table/table-des',
+            'arn:aws:dynamodb:eu-west-1:575492523783:table/table-des/*',
+            "arn:aws:execute-api:*:*:*"
         ]
       });
 
-      lambdaVerifyTokenRole.addToPolicy(dynamo_put_item_policy);
-      lambdaVerifyTokenRole.addToPolicy(cloudwatch);
+     lambdaGetStatusRol.addToPolicy(dynamo_put_item_policy);
+     lambdaGetStatusRol.addToPolicy(cloudwatch);
 
       return  new lambda.Function(this, `getStatusLambda${suffixDeveloper}`, {
         functionName: `getStatusLambda${suffixDeveloper}`,
         runtime: lambda.Runtime.NODEJS_14_X, 
-        code: lambda.Code.fromAsset('lambda/web-socket'),
-        handler: 'getStatusLambda.handler'
+        code: lambda.Code.fromAsset('lambda/web-socket/default'),
+        handler: 'getStatusLambda.handler',
+        role: lambdaGetStatusRol,
+        environment:{
+          "ENDPOINT": `https://${websocketApi.ref}.execute-api.${cdk.Aws.REGION}.amazonaws.com/dev`
+        }
       });     
     }
 
