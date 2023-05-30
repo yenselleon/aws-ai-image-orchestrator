@@ -13,7 +13,7 @@ def lambda_handler(event, context):
     identify = get_parameters(IDENTIFY)
     url = 'https://web-backend-prod.zmo.ai/api/v1.0/microTask/makeUp/get'
     params = {
-        'batchTaskId': event["body"]["batch"]["batchTaskId"]
+        'batchTaskId': event["batch"]["batchTaskId"]
     }
 
     print(params)
