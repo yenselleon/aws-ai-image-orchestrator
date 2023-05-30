@@ -52,11 +52,15 @@ export class DesProcessStack extends cdk.Stack {
       const lambdaProcessRekognition = this.createLambdaRekognitionProcess(props, cloudwatch_create_log_groups, suffixDeveloper);
       const lambdaProcessData = this.createLambdaDataProcess(props, cloudwatch_create_log_groups, suffixDeveloper);
       const LambdaForStatus =  this.createLambdaForGetStatus (dynamoTable, cloudwatch_create_log_groups, suffixDeveloper);
+      const LambdaIA1 = this.createLambdaIA1(cloudwatch_create_log_groups, suffixDeveloper);
+      const LambdaIA2 = this.createLambdaIA2(props, cloudwatch_create_log_groups, suffixDeveloper);
+      const LambdaIA3 = this.createLambdaIA3(cloudwatch_create_log_groups, suffixDeveloper);
+      const LambdaIA4 = this.createLambdaIA4(cloudwatch_create_log_groups, suffixDeveloper);
 
       /** End Lambda Functions */
 
       /** Start Step Function */
-      const stateMachine = this.stateMachineDes(suffixDeveloper, lambdaProcessRekognition, lambdaProcessData, lambdaUpdateRow);
+      const stateMachine = this.stateMachineDes(suffixDeveloper, lambdaProcessRekognition, lambdaProcessData, lambdaUpdateRow, LambdaIA1, LambdaIA2, LambdaIA3, LambdaIA4);
       /** End Step Function */
 
       /** Start Lambda with SQS Trigger */
@@ -673,7 +677,9 @@ export class DesProcessStack extends cdk.Stack {
         resources: [
           `arn:aws:glue:${cdk.Stack.of(this).region}:${cdk.Stack.of(this).account}:catalog`,
           `arn:aws:glue:${cdk.Stack.of(this).region}:${cdk.Stack.of(this).account}:database/des`,
-          `arn:aws:glue:${cdk.Stack.of(this).region}:${cdk.Stack.of(this).account}:database/des/*`
+          `arn:aws:glue:${cdk.Stack.of(this).region}:${cdk.Stack.of(this).account}:database/des/*`,
+          `arn:aws:glue:${cdk.Stack.of(this).region}:${cdk.Stack.of(this).account}:table/des`,
+          `arn:aws:glue:${cdk.Stack.of(this).region}:${cdk.Stack.of(this).account}:table/des/*`
         ]
       });
   
@@ -693,9 +699,9 @@ export class DesProcessStack extends cdk.Stack {
         timeout: cdk.Duration.minutes(1),
         environment:{
           "GLUE_DATABASE": "des",
-          "GLUE_TABLE": "test_data",
+          "GLUE_TABLE": `data_des${suffixDeveloper.replace('-','_')}`,
           "DESTINATION_BUCKET": props.bucketDataName,
-          "DESTINATION_PREFIX": "test_data"
+          "DESTINATION_PREFIX": `data_des${suffixDeveloper.replace('-','_')}`
         }
       });
       /* End Lambda Process Data */
@@ -793,13 +799,159 @@ export class DesProcessStack extends cdk.Stack {
       });     
     }
 
+    private createLambdaIA1(cloudwatch: iam.PolicyStatement, suffixDeveloper: string){
+
+      const lambdaIa1Role = new iam.Role(this, `lambda-role-ia-1-des-handler${suffixDeveloper}`, {
+        assumedBy: new iam.ServicePrincipal('lambda.amazonaws.com'),
+        roleName: `lambda-role-ia-1-des${suffixDeveloper}`,
+        description: 'Rol para función lambda que obtiene las Keys para el proceso de IA.',
+      });
+    
+      lambdaIa1Role.addToPolicy(cloudwatch);
+  
+  
+      return new lambda.Function(this, `Ia1DesHandler${suffixDeveloper}`, {
+        functionName: `Ia1Des${suffixDeveloper}`,
+        runtime: lambda.Runtime.PYTHON_3_7,
+        code: lambda.Code.fromAsset('lambda/api-process'),
+        handler: 'ia_1.lambda_handler',
+        role: lambdaIa1Role,
+        timeout: cdk.Duration.seconds(80),
+        logRetention: cdk.aws_logs.RetentionDays.ONE_WEEK
+      });
+
+    }
+
+    private createLambdaIA2(props: DesProcessStackProps, cloudwatch: iam.PolicyStatement, suffixDeveloper: string){
+
+      const lambdaIa2Role = new iam.Role(this, `lambda-role-ia-2-des-handler${suffixDeveloper}`, {
+        assumedBy: new iam.ServicePrincipal('lambda.amazonaws.com'),
+        roleName: `lambda-role-ia-2-des${suffixDeveloper}`,
+        description: 'Rol para función lambda que envía la imagen al proceso de IA.',
+      });
+
+      const s3_inline_policy_data_put = new iam.PolicyStatement({
+        effect: iam.Effect.ALLOW,
+        actions: [
+            "s3:ListBucket",
+            "s3:PutObject",
+            "s3:GetObject"
+        ],
+        resources: [
+          `arn:aws:s3:::${props.bucketImagesName}`,
+          `arn:aws:s3:::${props.bucketImagesName}/*`
+        ]
+      });
+
+      const ssmPermission = new iam.PolicyStatement({
+        actions: [
+          "ssm:GetParameter", 
+          "ssm:GetParameters"
+        ],
+        effect: iam.Effect.ALLOW,
+        resources: ['*'],
+      })
+    
+      lambdaIa2Role.addToPolicy(cloudwatch);
+      lambdaIa2Role.addToPolicy(ssmPermission);
+      lambdaIa2Role.addToPolicy(s3_inline_policy_data_put);
+  
+  
+      return new lambda.Function(this, `Ia2DesHandler${suffixDeveloper}`, {
+        functionName: `Ia2Des${suffixDeveloper}`,
+        runtime: lambda.Runtime.PYTHON_3_7,
+        code: lambda.Code.fromAsset('lambda/api-process'),
+        handler: 'ia_2.lambda_handler',
+        role: lambdaIa2Role,
+        timeout: cdk.Duration.seconds(80),
+        environment: {
+          "TOKEN": "DES-2023-IA-TOON-TOKEN",
+          "IDENTIFY": "DES-2023-IA-TOON-IDENTIFY"
+        },
+        logRetention: cdk.aws_logs.RetentionDays.ONE_WEEK
+      });
+
+    }
+
+    private createLambdaIA3(cloudwatch: iam.PolicyStatement, suffixDeveloper: string){
+
+      const lambdaIa3Role = new iam.Role(this, `lambda-role-ia-3-des-handler${suffixDeveloper}`, {
+        assumedBy: new iam.ServicePrincipal('lambda.amazonaws.com'),
+        roleName: `lambda-role-ia-3-des${suffixDeveloper}`,
+        description: 'Rol para función lambda que envía el prompt al proceso de IA.',
+      });
+
+      const ssmPermission = new iam.PolicyStatement({
+        actions: [
+          "ssm:GetParameter", 
+          "ssm:GetParameters"
+        ],
+        effect: iam.Effect.ALLOW,
+        resources: ['*'],
+      })
+    
+      lambdaIa3Role.addToPolicy(cloudwatch);
+      lambdaIa3Role.addToPolicy(ssmPermission);
+  
+      return new lambda.Function(this, `Ia3DesHandler${suffixDeveloper}`, {
+        functionName: `Ia3Des${suffixDeveloper}`,
+        runtime: lambda.Runtime.PYTHON_3_7,
+        code: lambda.Code.fromAsset('lambda/api-process'),
+        handler: 'ia_3.lambda_handler',
+        role: lambdaIa3Role,
+        timeout: cdk.Duration.seconds(80),
+        environment: {
+          "TOKEN": "DES-2023-IA-TOON-TOKEN",
+          "IDENTIFY": "DES-2023-IA-TOON-IDENTIFY"
+        },
+        logRetention: cdk.aws_logs.RetentionDays.ONE_WEEK
+      });
+
+    }
+
+    private createLambdaIA4(cloudwatch: iam.PolicyStatement, suffixDeveloper: string){
+
+      const lambdaIa4Role = new iam.Role(this, `lambda-role-ia-4-des-handler${suffixDeveloper}`, {
+        assumedBy: new iam.ServicePrincipal('lambda.amazonaws.com'),
+        roleName: `lambda-role-ia-4-des${suffixDeveloper}`,
+        description: 'Rol para función lambda que envía el prompt al proceso de IA.',
+      });
+      
+      const ssmPermission = new iam.PolicyStatement({
+        actions: [
+          "ssm:GetParameter", 
+          "ssm:GetParameters"
+        ],
+        effect: iam.Effect.ALLOW,
+        resources: ['*'],
+      })
+
+      lambdaIa4Role.addToPolicy(cloudwatch);
+      lambdaIa4Role.addToPolicy(ssmPermission);
+  
+      return new lambda.Function(this, `Ia4DesHandler${suffixDeveloper}`, {
+        functionName: `Ia4Des${suffixDeveloper}`,
+        runtime: lambda.Runtime.PYTHON_3_7,
+        code: lambda.Code.fromAsset('lambda/api-process'),
+        handler: 'ia_4.lambda_handler',
+        role: lambdaIa4Role,
+        timeout: cdk.Duration.seconds(80),
+        environment: {
+          "TOKEN": "DES-2023-IA-TOON-TOKEN",
+          "IDENTIFY": "DES-2023-IA-TOON-IDENTIFY"
+        },
+        logRetention: cdk.aws_logs.RetentionDays.ONE_WEEK
+      });
+
+    }
+
     /******************************************************/
     /******************************************************/
     /*********** START STATE MACHINE *******************/
     /******************************************************/
     /******************************************************/
 
-    private stateMachineDes(suffixDeveloper: string, lambdaProcessRekognition: lambda.Function, lambdaProcessData: lambda.Function, lambdaUpdateRow: lambda.Function) {
+    private stateMachineDes(suffixDeveloper: string, lambdaProcessRekognition: lambda.Function, lambdaProcessData: lambda.Function, lambdaUpdateRow: lambda.Function, LambdaIA1: lambda.Function, LambdaIA2: lambda.Function, LambdaIA3: lambda.Function, LambdaIA4: lambda.Function) {
       const stateMachineRole = new iam.Role(this, `state-machine-role-des-handler${suffixDeveloper}`, {
           assumedBy: new iam.ServicePrincipal('states.amazonaws.com'),
           roleName: `statemachine-role-des-handler${suffixDeveloper}`,
@@ -808,7 +960,7 @@ export class DesProcessStack extends cdk.Stack {
           ]
       });
 
-      const passProcessImage1= new sfn.Pass(this, `Agregar datos a actualizar paso 1${suffixDeveloper}`, {
+      const passRekognitionProcess1= new sfn.Pass(this, `Agregar datos de paso 1${suffixDeveloper}`, {
       result: sfn.Result.fromObject({
           process_id: 1,
           process_description: "Procesando en AWS Rekognition"
@@ -816,46 +968,150 @@ export class DesProcessStack extends cdk.Stack {
         resultPath: '$.change',
       });
 
-      const updateProcessImage2 = new tasks.LambdaInvoke(this, `Actualizar registro a id 1${suffixDeveloper}`, {
+      const updateRekognitionProcess2 = new tasks.LambdaInvoke(this, `Actualizar registro a id 1${suffixDeveloper}`, {
         lambdaFunction: lambdaUpdateRow,
         inputPath: "$",
         outputPath: "$",
         resultPath: "$",
       })
   
-      const waitProcessImage3 = new tasks.LambdaInvoke(this,`Procesando imagen${suffixDeveloper}`, {
+      const applyRekognitionProcess3 = new tasks.LambdaInvoke(this,`Procesando imagen${suffixDeveloper}`, {
         lambdaFunction: lambdaProcessRekognition,
+        inputPath: "$.Payload",
+        outputPath: "$.Payload.body",
+        resultPath: "$",   
+      });
+
+      const waitRekognitionProcess4 = new sfn.Wait(this, `Espera Rekognition${suffixDeveloper}`, {
+        time: sfn.WaitTime.duration(cdk.Duration.seconds(20))
+      });
+      
+      const passAnalyticsProcess5= new sfn.Pass(this, `Agregar datos de paso 2${suffixDeveloper}`, {
+        result: sfn.Result.fromObject({
+          process_id: 2,
+          process_description: "Subiendo datos a DB analítica"
+        }),
+        resultPath: '$.change',
+      });
+  
+      const updateAnalyticsProcess6 = new tasks.LambdaInvoke(this, `Actualizar registro a id 2${suffixDeveloper}`, {
+        lambdaFunction: lambdaUpdateRow,
+        inputPath: "$",
+        outputPath: "$",
+        resultPath: "$",
+      })
+
+      const applyAnalyticsProcess7 = new tasks.LambdaInvoke(this,`Procesando datos${suffixDeveloper}`, {
+        lambdaFunction: lambdaProcessData,
+        inputPath: "$.Payload",
+        outputPath: "$.Payload.body",
+        resultPath: "$",   
+      });
+  
+      const waitConvertImage8 = new sfn.Wait(this, `Espera datos${suffixDeveloper}`, {
+        time: sfn.WaitTime.duration(cdk.Duration.seconds(20))
+      });
+
+      const passImageIaProcess9= new sfn.Pass(this, `Agregar datos de paso 3${suffixDeveloper}`, {
+        result: sfn.Result.fromObject({
+          process_id: 3,
+          process_description: "Generando super heroe"
+        }),
+        resultPath: '$.change',
+      });
+
+      const updateAnalyticsProcess10 = new tasks.LambdaInvoke(this, `Actualizar registro a id 3${suffixDeveloper}`, {
+        lambdaFunction: lambdaUpdateRow,
+        inputPath: "$",
+        outputPath: "$",
+        resultPath: "$",
+      })
+
+      const applyIA1Process11 = new tasks.LambdaInvoke(this,`Proceso obtencion de credenciales${suffixDeveloper}`, {
+        lambdaFunction: LambdaIA1,
         inputPath: "$.Payload",
         outputPath: "$",
         resultPath: "$",   
       });
-  
-      const waitProcessData4 = new tasks.LambdaInvoke(this,`Procesando datos${suffixDeveloper}`, {
-        lambdaFunction: lambdaProcessData,
-        inputPath: "$",
+
+      const choiceIa1Process12 = new sfn.Choice(this, `¿Error en credenciales${suffixDeveloper}?`);
+
+      const applyIA2Process13 = new tasks.LambdaInvoke(this,`Proceso enviar imagen${suffixDeveloper}`, {
+        lambdaFunction: LambdaIA2,
+        inputPath: "$.Payload",
         outputPath: "$",
         resultPath: "$",   
       });
-  
-      const waitConvertImage5 = new sfn.Wait(this, `Convirtiendo imagen${suffixDeveloper}`, {
-        time: sfn.WaitTime.duration(cdk.Duration.minutes(1))
-      });
-
-      const waitSendCartoon6 = new sfn.Wait(this, `Enviando cartoon${suffixDeveloper}`, {
-        time: sfn.WaitTime.duration(cdk.Duration.minutes(1))
-      });
+      choiceIa1Process12.when(sfn.Condition.numberEquals('$.Payload.statusCode', 200), applyIA2Process13);
       
+
+      const waitReintentar14 = new sfn.Wait(this, `Reintento cartoon numero 1${suffixDeveloper}`, {
+        time: sfn.WaitTime.duration(cdk.Duration.seconds(30))
+      });
+      waitReintentar14.next(applyIA1Process11);
+      choiceIa1Process12.otherwise(waitReintentar14);
+
+      const choiceIa2Process15 = new sfn.Choice(this, `¿Error subiendo imagen${suffixDeveloper}?`);
+      applyIA2Process13.next(choiceIa2Process15);
+
+      const applyIA3Process16 = new tasks.LambdaInvoke(this,`Proceso iniciar batch${suffixDeveloper}`, {
+        lambdaFunction: LambdaIA3,
+        inputPath: "$.Payload",
+        outputPath: "$",
+        resultPath: "$",   
+      });
+      choiceIa2Process15.when(sfn.Condition.numberEquals('$.Payload.statusCode', 200), applyIA3Process16);
+      choiceIa2Process15.otherwise(waitReintentar14);
+
+      const choiceIa3Process17 = new sfn.Choice(this, `¿Error enviando el batch${suffixDeveloper}?`);
+      applyIA3Process16.next(choiceIa3Process17);
+
+      const applyIA3Process18 = new tasks.LambdaInvoke(this,`Proceso get images${suffixDeveloper}`, {
+        lambdaFunction: LambdaIA4,
+        inputPath: "$.Payload",
+        outputPath: "$",
+        resultPath: "$",   
+      });
+      choiceIa3Process17.when(sfn.Condition.numberEquals('$.Payload.statusCode', 200), applyIA3Process18);
+      choiceIa3Process17.otherwise(waitReintentar14);
+
+      const choiceIa4Process19 = new sfn.Choice(this, `¿Error obteniendo imagen${suffixDeveloper}?`);
+      applyIA3Process18.next(choiceIa4Process19);
+
+      const choiceIa4Process20 = new sfn.Choice(this, `¿Esta lista la imagen${suffixDeveloper}?`);
+      choiceIa4Process19.when(sfn.Condition.numberEquals('$.Payload.statusCode', 200), choiceIa4Process20);
+      choiceIa4Process19.otherwise(waitReintentar14);
+      
+
+      const waitReintentar21 = new sfn.Wait(this, `Espera imagen${suffixDeveloper}`, {
+        time: sfn.WaitTime.duration(cdk.Duration.seconds(30))
+      });
+      choiceIa4Process20.when(sfn.Condition.numberEquals('$.Payload.continue', 1), waitReintentar21);
+      waitReintentar21.next(applyIA3Process18)
+
+
+      const waitReintentar22 = new sfn.Wait(this, `Comic listo${suffixDeveloper}`, {
+        time: sfn.WaitTime.duration(cdk.Duration.seconds(30))
+      });
+      choiceIa4Process20.otherwise(waitReintentar22);
+
   
       return new sfn.StateMachine(this, `state-machine-des${suffixDeveloper}`, {
         stateMachineType: sfn.StateMachineType.STANDARD,
         stateMachineName: `state-machine-des${suffixDeveloper}`,
         role: stateMachineRole,
-        definition: passProcessImage1
-        .next(updateProcessImage2)
-        .next(waitProcessImage3)
-        .next(waitProcessData4)
-        .next(waitConvertImage5)
-        .next(waitSendCartoon6)
+        definition: passRekognitionProcess1
+        .next(updateRekognitionProcess2)
+        .next(applyRekognitionProcess3)
+        .next(waitRekognitionProcess4)
+        .next(passAnalyticsProcess5)
+        .next(updateAnalyticsProcess6)
+        .next(applyAnalyticsProcess7)
+        .next(waitConvertImage8)
+        .next(passImageIaProcess9)
+        .next(updateAnalyticsProcess10)
+        .next(applyIA1Process11)
+        .next(choiceIa1Process12)
       });  
     }
 

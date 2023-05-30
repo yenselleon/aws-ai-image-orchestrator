@@ -42,25 +42,83 @@ def lambda_handler(event, context):
     """
     Función por la que inicia la ejecución de la lambda
     """
-
-    glue_table_schema={'name': 'string', 'balance': 'double', 'metadata': 'json'}
-    glue_table_partition_keys={'year': 'string', 'month': 'string', 'day': 'string'}
-
-    df = pd.DataFrame(data=[event])
     
-    validate_catalog(glue_table_schema, glue_table_partition_keys)
+    emotions = {
+        "HAPPY":"FELIZ",
+        "SAD":"TRISTE",
+        "ANGRY":"MOLESTO",
+        "CONFUSED":"CONFUNDIDO",
+        "DISGUSTED":"DISGUSTADO",
+        "SURPRISED":"SORPRENDIDO",
+        "CALM":"CALMADO",
+        "UNKNOWN":"DESCONOCIDO",
+        "FEAR":"MIEDO"
+    }
     
-    wr.s3.to_parquet(
-        df=df,
-        path=f"s3://{environ.get('DESTINATION_BUCKET')}/{environ.get('DESTINATION_PREFIX')}/",
-        partition_cols=['year', 'month', 'day'],
-        dataset=True,
-        database=environ.get('GLUE_DATABASE'),
-        table=environ.get('GLUE_TABLE'),
-        schema_evolution=True
-    )
+    genders ={
+        "Male": "Hombre",
+        "Female": "Mujer"
+    }
+    
+    if event["status"]:
+        
+        if len(event["res"]) >= 1:
+            
+            for res in event["res"]:
+
+                row = {}
+                age = int(( int(res["AgeRange"]["High"]) + int(res["AgeRange"]["Low"]) ) / 2)
+                emotion = max(res["Emotions"], key=lambda x:x['Confidence'])
+                try:
+                    emotion = emotions[emotion["Type"]]
+                except:
+                    emotion = 'DESCONOCIDO'
+                gender = genders[res["Gender"]["Value"]]
+
+                row["age"] = age
+                row["emotion"] = emotion
+                row["gender"] = gender
+                row["rowid"] = event["rowid"]
+                row["name"] = event["name"]
+                row["email"] = event["email"]
+                row["phone"] = event["phone"]
+                row["sector"] = event["sector"]
+                row["region"] = event["region"]
+                row["creation_date"] = event["creation_date"]
+                row["data"] = res
+
+                glue_table_schema={
+                    "age": "int",
+                    "emotion": "string", 
+                    "gender": "string",
+                    "rowid": "string",
+                    "name": "string",
+                    "email": "string",
+                    "phone": "string",
+                    "sector": "string",
+                    "region": "string",
+                    "bucket": "string",
+                    "prefix": "string",
+                    "data": "json"
+                }
+                glue_table_partition_keys={'creation_date': 'string'}
+
+                df = pd.DataFrame(data=[row])
+                
+                validate_catalog(glue_table_schema, glue_table_partition_keys)
+                
+                
+                wr.s3.to_parquet(
+                    df=df,
+                    path=f"s3://{environ.get('DESTINATION_BUCKET')}/{environ.get('DESTINATION_PREFIX')}/",
+                    partition_cols=['creation_date'],
+                    dataset=True,
+                    database=environ.get('GLUE_DATABASE'),
+                    table=environ.get('GLUE_TABLE'),
+                    schema_evolution=True
+                )
 
     return {
         'statusCode': 200,
-        'body': json.dumps('Hello from Lambda!')
+        'body': event
     }
