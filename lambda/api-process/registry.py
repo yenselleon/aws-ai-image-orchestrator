@@ -5,17 +5,10 @@ from datetime import datetime,timedelta
 table_dynamo = os.environ['TABLE_NAME']
 keys_validation_list = [
     "name",
-    "lastname",
     "email",
-    "company"
-]
-keys_required = [
-    "name",
-    "lastname",
-    "email",
-    "company",
+    "phone",
     "sector",
-    "phone"
+    "region"
 ]
 
 def lambda_handler(event, context):
@@ -37,16 +30,16 @@ def lambda_handler(event, context):
         }
 
     else: 
-        # texto_bytes = base64.b64decode(event["body"])
-        # texto = texto_bytes.decode('utf-8')
-        # body = json.loads(texto)
+
         body = json.loads(event["body"])
 
         validation = validation_nulls(body, keys_validation_list)
+
+        print(validation)
         
         if validation["result"]:
             
-            body = clean_dictionary(body, keys_required)
+            body = clean_dictionary(body, keys_validation_list)
 
             uuid = generate_uuid(body["email"])
         
@@ -63,7 +56,7 @@ def lambda_handler(event, context):
                 body["token"] = generate_token()
                 body["status_process_id"] = 0
                 body["status_process_description"] = "No ha comenzado"
-                body["creation_date"] = nowSpain.strftime('%Y%m%d')
+                body["creation_date"] = nowSpain.strftime('%Y-%m-%d')
 
                 result_insert = put_dynamo(table_dynamo, body)
 

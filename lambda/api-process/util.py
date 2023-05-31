@@ -1,17 +1,28 @@
 import boto3
+import botocore
+from botocore.exceptions import ClientError
 import uuid
 import json
 import random
+REGION_NAME = 'eu-west-1'
 
 def validation_nulls(dictionary, keys_validation_list):
     """
     Función que recibe un diccionario y retorna True si alguno de sus valores es vacío o nulo.
     """
+    arr = []
     for value in dictionary:
+        arr.append(value)
         if (dictionary[value] is None or not dictionary[value]) and value in keys_validation_list:
             return {
                 "result": False,
-                "message": f"Error. Campo \"{value}\" incompleto."
+                "message": f"Error. Campo {value} incompleto."
+            }
+    for value in keys_validation_list:
+        if value not in arr:
+            return {
+                "result": False,
+                "message": f"Error. Falta el campo {value}."
             }
 
     return {
@@ -126,3 +137,35 @@ def send_mail(email, name, code):
         }
     )
     return response
+
+
+def get_parameters(key):
+    ''' 
+    Return parameters stored in AWS SSM.
+    '''
+    try:
+
+        ssm = boto3.client('ssm', region_name=REGION_NAME)
+
+        response = ssm.get_parameters(
+            Names=[
+                key,
+            ],
+            WithDecryption=True
+        )
+        return response['Parameters'][0]['Value']
+
+    except ClientError as error:
+        raise error
+
+def download_img(bucket_name, file_name, destination):
+
+    s3_client = boto3.client('s3')
+
+    try:
+        s3_client.download_file(bucket_name, file_name, f'/tmp/{destination}')
+    except botocore.exceptions.ClientError as e:
+        if e.response['Error']['Code'] == "404":
+            print('El archivo no existe en el bucket especificado.')
+        else:
+            print('Ocurrió un error al descargar el archivo:', e)

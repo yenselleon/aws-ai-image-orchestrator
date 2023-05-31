@@ -7,15 +7,31 @@ def lambda_handler(event, context):
 
     print(event)
     
-    event["status_process_id"] = event["change"]["process_id"]
-    
-    event["status_process_description"] = event["change"]["process_description"]
+    body = {}
+
+    body["rowid"] = event["rowid"]
+    body["name"] = event["name"],
+    body["email"] = event["email"],
+    body["phone"] = event["phone"],
+    body["sector"] = event["sector"],
+    body["region"] = event["region"],
+
+    body["bucket"] = event["bucket"],
+    body["prefix"] = event["prefix"],
+
+    body["creation_date"] = event["creation_date"]
+    body["photo_processed"] = event["photo_processed"]
+
+    body["token"] = event["token"]
+
+    body["status_process_description"] = event["change"]["process_description"]
+    body["status_process_id"] = int(event["change"]["process_id"])
     
     del(event["change"])
     
     print(event)
 
-    result_dynamo = put_dynamo(table_dynamo, event)
+    result_dynamo = put_dynamo(table_dynamo, body)
 
     print(result_dynamo)
 

@@ -7,7 +7,8 @@ sqs_url = os.environ['QUEUE_URL']
 keys_validation_list = [
     "rowid",
     "bucket",
-    "prefix"
+    "prefix",
+    "superHeroName"
 ]
 
 def lambda_handler(event, context):
@@ -74,13 +75,12 @@ def lambda_handler(event, context):
                     body["rowid"] = uuid
                     body["photo_processed"] = 1
                     body["name"] = json_data["name"]
-                    body["lastname"] = json_data["lastname"]
                     body["email"] = json_data["email"]
-                    body["company"] = json_data["company"]
-                    body["sector"] = json_data["sector"]
                     body["phone"] = json_data["phone"]
+                    body["sector"] = json_data["sector"]
+                    body["region"] = json_data["region"]
                     body["token"] = json_data["token"]
-                    body["status_process_id"] = json_data["status_process_id"]
+                    body["status_process_id"] = int(json_data["status_process_id"])
                     body["status_process_description"] = json_data["status_process_description"]
                     body["creation_date"] = json_data["creation_date"]
 
