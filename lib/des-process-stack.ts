@@ -87,7 +87,7 @@ export class DesProcessStack extends cdk.Stack {
       
       const WebSocketApi = this.createWebSocketApi(suffixDeveloper);
       
-      const LambdaForStatus =  this.createLambdaForGetStatus (dynamoTable, cloudwatch_create_log_groups, suffixDeveloper,WebSocketApi);
+      const LambdaForStatus =  this.createLambdaForGetStatus (connectionsTable, dynamoTable, cloudwatch_create_log_groups, suffixDeveloper,WebSocketApi);
 
       const roleToinvokeLambdaWs = this.createPermissonToInvokeLambda(LambdaForStatus, lambdaConnectionsWs, lambdaDeleteConnections, suffixDeveloper);
 
@@ -897,7 +897,7 @@ export class DesProcessStack extends cdk.Stack {
       
     }
 
-    private createLambdaForGetStatus(table: dynamodb.Table, cloudwatch: iam.PolicyStatement, suffixDeveloper: string, websocketApi: apigatewayv2.CfnApi){
+    private createLambdaForGetStatus(tableConnections:  dynamodb.Table, tableStatus: dynamodb.Table, cloudwatch: iam.PolicyStatement, suffixDeveloper: string, websocketApi: apigatewayv2.CfnApi){
 
       const lambdaGetStatusRol = new iam.Role(this, `lambda-role-get-status-des-handler${suffixDeveloper}`, {
         assumedBy: new iam.ServicePrincipal('lambda.amazonaws.com'),
@@ -912,12 +912,14 @@ export class DesProcessStack extends cdk.Stack {
           "execute-api:Invoke",
           "execute-api:ManageConnections"
         ],
-        resources:[
-            `${table.tableArn}`,
-            `${table.tableArn}/*`,
-            'arn:aws:dynamodb:eu-west-1:575492523783:table/table-des',
-            'arn:aws:dynamodb:eu-west-1:575492523783:table/table-des/*',
-            "arn:aws:execute-api:*:*:*"
+        resources: [
+          `${tableConnections.tableArn}`,
+          `${tableConnections.tableArn}/*`,
+          `${tableStatus.tableArn}`,
+          `${tableStatus.tableArn}/*`,
+          'arn:aws:dynamodb:eu-west-1:575492523783:table/table-des',
+          'arn:aws:dynamodb:eu-west-1:575492523783:table/table-des/*',
+          "arn:aws:execute-api:*:*:*"
         ]
       });
 
@@ -931,7 +933,9 @@ export class DesProcessStack extends cdk.Stack {
         handler: 'getStatusLambda.handler',
         role: lambdaGetStatusRol,
         environment:{
-          "ENDPOINT": `https://${websocketApi.ref}.execute-api.${cdk.Aws.REGION}.amazonaws.com/dev`
+          "ENDPOINT": `https://${websocketApi.ref}.execute-api.${cdk.Aws.REGION}.amazonaws.com/dev`,
+          "TABLE_STATUS": tableStatus.tableName,
+          "TABLE_CONNECTIONS": tableConnections.tableName
         }
       });     
     }
