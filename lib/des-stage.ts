@@ -1,8 +1,6 @@
 import { Stack, Stage, StageProps } from "aws-cdk-lib";
 import { Construct } from 'constructs';
 import { BucketStack } from './bucket-stack';
-import { ServerlessStack } from "./serverless-stack";
-import { ApiGatewayStack } from "./apigateway-stack";
 import { DesProcessStack } from "./des-process-stack";
 
 interface DesStageProps extends StageProps {
