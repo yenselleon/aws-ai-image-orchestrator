@@ -78,11 +78,15 @@ def lambda_handler(event, context):
                     body["email"] = json_data["email"]
                     body["phone"] = json_data["phone"]
                     body["sector"] = json_data["sector"]
-                    body["region"] = json_data["region"]
+                    body["community"] = json_data["community"]
+                    body["company"] = json_data["company"]
                     body["token"] = json_data["token"]
                     body["status_process_id"] = int(json_data["status_process_id"])
                     body["status_process_description"] = json_data["status_process_description"]
                     body["creation_date"] = json_data["creation_date"]
+                    body["bucket"] = 'des-images-initium'
+                    body["prefix_superhero_1"] = ''
+                    body["prefix_superhero_2"] = ''
 
                     print(body)
                     

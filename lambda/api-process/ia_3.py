@@ -41,7 +41,7 @@ def lambda_handler(event, context):
     data = {
         "categoryId": "fa55c58f75084b4ca292d74300d2322a",
         "imageWeight": None,
-        "numOfImages": 2,
+        "numOfImages": 1,
         "originalImage": f"https://zmo-image.oss-accelerate.aliyuncs.com/frontend-upload/dalle/{creation_date}/{rowid}",
         "resolution": "640x640",
         "subject": f"superhero {gender} between {minAge} and {maxAge} years old comic style artwork, highly detailed, comic book cover using uploaded image. capitan america style, presever skin color and facial charasterict",
@@ -54,7 +54,7 @@ def lambda_handler(event, context):
     print(response.text)
 
     if response.status_code == 200:
-        event["batch"] = json.loads(response.text)
+        event["body"]["batch"] = json.loads(response.text)
         return event
 
     else: 

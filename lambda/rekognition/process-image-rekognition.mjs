@@ -33,14 +33,18 @@ export const handler = async(event) => {
             email: event.email,
             phone: event.phone,
             sector: event.sector,
-            region: event.region,
+            community: event.community,
+            company: event.company,
             bucket: event.bucket,
             prefix: event.prefix,
             creation_date: event.creation_date,
             photo_processed: event.photo_processed,
             token: event.token,
             status_process_description: event.status_process_description,
-            status_process_id: event.status_process_id
+            status_process_id: event.status_process_id,
+            superHeroName: event.superHeroName,
+            prefix_superhero_1: event.prefix_superhero_1,
+            prefix_superhero_2: event.prefix_superhero_2
           },
         };
         console.log(responseFaceDetection.FaceDetails);

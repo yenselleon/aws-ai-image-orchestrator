@@ -8,7 +8,8 @@ keys_validation_list = [
     "email",
     "phone",
     "sector",
-    "region"
+    "community",
+    "company"
 ]
 
 def lambda_handler(event, context):

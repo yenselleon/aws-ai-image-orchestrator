@@ -83,7 +83,7 @@ def lambda_handler(event, context):
                 row["email"] = event["email"]
                 row["phone"] = event["phone"]
                 row["sector"] = event["sector"]
-                row["region"] = event["region"]
+                row["community"] = event["community"]
                 row["creation_date"] = event["creation_date"]
                 row["data"] = res
 
@@ -96,7 +96,7 @@ def lambda_handler(event, context):
                     "email": "string",
                     "phone": "string",
                     "sector": "string",
-                    "region": "string",
+                    "community": "string",
                     "bucket": "string",
                     "prefix": "string",
                     "data": "json"

@@ -9,6 +9,7 @@ import * as apigatewayv2 from 'aws-cdk-lib/aws-apigatewayv2';
 import * as sfn from 'aws-cdk-lib/aws-stepfunctions';
 import * as tasks from 'aws-cdk-lib/aws-stepfunctions-tasks';
 import * as lambdaEventSources from 'aws-cdk-lib/aws-lambda-event-sources';
+import { Lambda } from 'aws-cdk-lib/aws-ses-actions';
 
 interface DesProcessStackProps extends cdk.StackProps {
   bucketImagesName: string,
@@ -57,6 +58,7 @@ export class DesProcessStack extends cdk.Stack {
       const LambdaIA2 = this.createLambdaIA2(props, cloudwatch_create_log_groups, suffixDeveloper);
       const LambdaIA3 = this.createLambdaIA3(cloudwatch_create_log_groups, suffixDeveloper);
       const LambdaIA4 = this.createLambdaIA4(cloudwatch_create_log_groups, suffixDeveloper);
+      const LambdaSavePhoto = this.createLambdaSavePhoto(props, cloudwatch_create_log_groups, suffixDeveloper);
 
       const lambdaConnectionsWs = this.createLambdaForConnectionWS(connectionsTable, cloudwatch_create_log_groups, suffixDeveloper);
       const lambdaDeleteConnections = this.createLambdaForDeleteconnections(connectionsTable, cloudwatch_create_log_groups, suffixDeveloper)
@@ -67,7 +69,7 @@ export class DesProcessStack extends cdk.Stack {
       /** End Lambda Functions */
       
       /** Start Step Function */
-      const stateMachine = this.stateMachineDes(suffixDeveloper, lambdaProcessRekognition, lambdaProcessData, lambdaUpdateRow, LambdaIA1, LambdaIA2, LambdaIA3, LambdaIA4);
+      const stateMachine = this.stateMachineDes(suffixDeveloper, lambdaProcessRekognition, lambdaProcessData, lambdaUpdateRow, LambdaIA1, LambdaIA2, LambdaIA3, LambdaIA4, LambdaSavePhoto);
       /** End Step Function */
       
       /** Start Lambda with SQS Trigger */
@@ -122,8 +124,8 @@ export class DesProcessStack extends cdk.Stack {
 
       /** End Apigateway Websocket */
 
-      cdk.Tags.of(this).add("Project", "Digital Enterprise Show 2023");
-      cdk.Tags.of(this).add("suffixDeveloper", suffixDeveloper);
+      // cdk.Tags.of(this).add("Project", "Digital Enterprise Show 2023");
+      // cdk.Tags.of(this).add("suffixDeveloper", suffixDeveloper);
 
       LambdaForStatus.addEventSource(new lambdaEventSources.DynamoEventSource(dynamoTable, {
         startingPosition: lambda.StartingPosition.TRIM_HORIZON,
@@ -338,28 +340,28 @@ export class DesProcessStack extends cdk.Stack {
          });
      }
 
-  private createPermissonToInvokeLambda(connected: lambda.IFunction,  broadcast: lambda.IFunction, disconnected: lambda.IFunction, suffixDeveloper: string,) {
+    private createPermissonToInvokeLambda(connected: lambda.IFunction,  broadcast: lambda.IFunction, disconnected: lambda.IFunction, suffixDeveloper: string,) {
 
-    const role = new iam.Role(this, `apigateway-role-ws-invoke-lambda${suffixDeveloper}`, {
-      assumedBy: new iam.ServicePrincipal("apigateway.amazonaws.com"),
-      roleName: `apigateway-role-ws-invoke-lambda${suffixDeveloper}`,
-      description: 'Rol para función que el websocket pueda invocar las lambdas.'
-    })
+      const role = new iam.Role(this, `apigateway-role-ws-invoke-lambda${suffixDeveloper}`, {
+        assumedBy: new iam.ServicePrincipal("apigateway.amazonaws.com"),
+        roleName: `apigateway-role-ws-invoke-lambda${suffixDeveloper}`,
+        description: 'Rol para función que el websocket pueda invocar las lambdas.'
+      })
 
-    role.addToPolicy(
-      new iam.PolicyStatement({
-        effect: iam.Effect.ALLOW,
-        actions: ['lambda:InvokeFunction'],
-        resources: [
-          connected.functionArn,
-          disconnected.functionArn,
-          broadcast.functionArn
-        ]
-      }))
+      role.addToPolicy(
+        new iam.PolicyStatement({
+          effect: iam.Effect.ALLOW,
+          actions: ['lambda:InvokeFunction'],
+          resources: [
+            connected.functionArn,
+            disconnected.functionArn,
+            broadcast.functionArn
+          ]
+        }))
 
-    return role;
+      return role;
 
-  };
+    };
 
      
 
@@ -727,12 +729,15 @@ export class DesProcessStack extends cdk.Stack {
           effect: iam.Effect.ALLOW,
           actions: [
               "rekognition:DetectFaces",
-              "s3:Get",
+              "s3:ListBucket",
+              "s3:PutObject",
+              "s3:GetObject",
               "s3-object-lambda:Get*",
               "s3-object-lambda:List*",
           ],
           resources: [
             `arn:aws:s3:::${props.bucketImagesName}`,
+            `arn:aws:s3:::${props.bucketImagesName}/*`,
           ]
         });
     
@@ -1080,13 +1085,75 @@ export class DesProcessStack extends cdk.Stack {
 
     }
 
+    private createLambdaSavePhoto(props: DesProcessStackProps, cloudwatch: iam.PolicyStatement, suffixDeveloper: string){
+
+      const lambdaSavePhotoRole = new iam.Role(this, `lambda-role-save-photo-des-handler${suffixDeveloper}`, {
+        assumedBy: new iam.ServicePrincipal('lambda.amazonaws.com'),
+        roleName: `lambda-role-save-photo-des${suffixDeveloper}`,
+        description: 'Rol para función lambda que envía el prompt al proceso de IA.',
+        inlinePolicies: {
+          'AllowAssumeRoleAndSESSendEmail': new iam.PolicyDocument({
+            statements: [
+              new iam.PolicyStatement({
+                sid: 'AllowAssumeRole',
+                effect: iam.Effect.ALLOW,
+                actions: ['sts:AssumeRole'],
+                resources: ['arn:aws:iam::059778066315:role/rol-des']
+              }),
+              new iam.PolicyStatement({
+                sid: 'AllowSESSendEmail',
+                effect: iam.Effect.ALLOW,
+                actions: ['ses:SendEmail'],
+                resources: ['*']
+              })
+            ]
+          })
+        }
+      });
+      
+      const ssmPermission = new iam.PolicyStatement({
+        actions: [
+          "ssm:GetParameter", 
+          "ssm:GetParameters"
+        ],
+        effect: iam.Effect.ALLOW,
+        resources: ['*'],
+      });
+
+      const s3_inline_policy_data_put = new iam.PolicyStatement({
+        effect: iam.Effect.ALLOW,
+        actions: [
+            "s3:*"
+        ],
+        resources: [
+          `arn:aws:s3:::${props.bucketImagesName}`,
+          `arn:aws:s3:::${props.bucketImagesName}/*`
+        ]
+      });
+
+      lambdaSavePhotoRole.addToPolicy(cloudwatch);
+      lambdaSavePhotoRole.addToPolicy(ssmPermission);
+      lambdaSavePhotoRole.addToPolicy(s3_inline_policy_data_put);
+  
+      return new lambda.Function(this, `SavePhotoDesHandler${suffixDeveloper}`, {
+        functionName: `SavePhotoDes${suffixDeveloper}`,
+        runtime: lambda.Runtime.PYTHON_3_7,
+        code: lambda.Code.fromAsset('lambda/api-process'),
+        handler: 'save_image.lambda_handler',
+        role: lambdaSavePhotoRole,
+        timeout: cdk.Duration.seconds(80),
+        logRetention: cdk.aws_logs.RetentionDays.ONE_WEEK
+      });
+
+    }
+
     /******************************************************/
     /******************************************************/
     /*********** START STATE MACHINE *******************/
     /******************************************************/
     /******************************************************/
 
-    private stateMachineDes(suffixDeveloper: string, lambdaProcessRekognition: lambda.Function, lambdaProcessData: lambda.Function, lambdaUpdateRow: lambda.Function, LambdaIA1: lambda.Function, LambdaIA2: lambda.Function, LambdaIA3: lambda.Function, LambdaIA4: lambda.Function) {
+    private stateMachineDes(suffixDeveloper: string, lambdaProcessRekognition: lambda.Function, lambdaProcessData: lambda.Function, lambdaUpdateRow: lambda.Function, LambdaIA1: lambda.Function, LambdaIA2: lambda.Function, LambdaIA3: lambda.Function, LambdaIA4: lambda.Function, LambdaSavePhoto: lambda.Function) {
       const stateMachineRole = new iam.Role(this, `state-machine-role-des-handler${suffixDeveloper}`, {
           assumedBy: new iam.ServicePrincipal('states.amazonaws.com'),
           roleName: `statemachine-role-des-handler${suffixDeveloper}`,
@@ -1108,7 +1175,7 @@ export class DesProcessStack extends cdk.Stack {
         inputPath: "$",
         outputPath: "$",
         resultPath: "$",
-      })
+      });
   
       const applyRekognitionProcess3 = new tasks.LambdaInvoke(this,`Procesando imagen${suffixDeveloper}`, {
         lambdaFunction: lambdaProcessRekognition,
@@ -1134,7 +1201,7 @@ export class DesProcessStack extends cdk.Stack {
         inputPath: "$",
         outputPath: "$",
         resultPath: "$",
-      })
+      });
 
       const applyAnalyticsProcess7 = new tasks.LambdaInvoke(this,`Procesando datos${suffixDeveloper}`, {
         lambdaFunction: lambdaProcessData,
@@ -1160,7 +1227,7 @@ export class DesProcessStack extends cdk.Stack {
         inputPath: "$",
         outputPath: "$",
         resultPath: "$",
-      })
+      });
 
       const applyIA1Process11 = new tasks.LambdaInvoke(this,`Proceso obtencion de credenciales${suffixDeveloper}`, {
         lambdaFunction: LambdaIA1,
@@ -1222,13 +1289,51 @@ export class DesProcessStack extends cdk.Stack {
         time: sfn.WaitTime.duration(cdk.Duration.seconds(30))
       });
       choiceIa4Process20.when(sfn.Condition.numberEquals('$.Payload.continue', 1), waitReintentar21);
-      waitReintentar21.next(applyIA3Process18)
+      waitReintentar21.next(applyIA3Process18);
 
 
-      const waitReintentar22 = new sfn.Wait(this, `Comic listo${suffixDeveloper}`, {
-        time: sfn.WaitTime.duration(cdk.Duration.seconds(30))
+      // const passSaveImageProcess22= new sfn.Pass(this, `Agregar datos de paso 4${suffixDeveloper}`, {
+      //   result: sfn.Result.fromObject({
+      //     process_id: 4,
+      //     process_description: "Guardando imagen de super heroe"
+      //   }),
+      //   resultPath: '$.change',
+      // });
+      // choiceIa4Process20.otherwise(passSaveImageProcess22);
+
+      // const updateSaveImageProcess23 = new tasks.LambdaInvoke(this, `Actualizar registro a id 4${suffixDeveloper}`, {
+      //   lambdaFunction: lambdaUpdateRow,
+      //   inputPath: "$",
+      //   outputPath: "$",
+      //   resultPath: "$",
+      // });
+      // passSaveImageProcess22.next(updateSaveImageProcess23);
+
+      const SavePhotoProcess22 = new tasks.LambdaInvoke(this,`Proceso Save images${suffixDeveloper}`, {
+        lambdaFunction: LambdaSavePhoto,
+        inputPath: "$.Payload",
+        outputPath: "$.Payload.body",
+        resultPath: "$",   
       });
-      choiceIa4Process20.otherwise(waitReintentar22);
+      //updateSaveImageProcess23.next(SavePhotoProcess24);
+      choiceIa4Process20.otherwise(SavePhotoProcess22);
+
+      const passFinishProcess23 = new sfn.Pass(this, `Agregar datos de paso 5${suffixDeveloper}`, {
+        result: sfn.Result.fromObject({
+          process_id: 5,
+          process_description: "Finalizado"
+        }),
+        resultPath: '$.change',
+      });
+      SavePhotoProcess22.next(passFinishProcess23);
+
+      const updateFinishProcess24 = new tasks.LambdaInvoke(this, `Actualizar registro a id 5${suffixDeveloper}`, {
+        lambdaFunction: lambdaUpdateRow,
+        inputPath: "$",
+        outputPath: "$",
+        resultPath: "$",
+      });
+      passFinishProcess23.next(updateFinishProcess24);
 
   
       return new sfn.StateMachine(this, `state-machine-des${suffixDeveloper}`, {

@@ -13,7 +13,7 @@ def lambda_handler(event, context):
     identify = get_parameters(IDENTIFY)
     url = 'https://web-backend-prod.zmo.ai/api/v1.0/microTask/makeUp/get'
     params = {
-        'batchTaskId': event["batch"]["batchTaskId"]
+        'batchTaskId': event["body"]["batch"]["batchTaskId"]
     }
 
     print(params)
@@ -34,7 +34,7 @@ def lambda_handler(event, context):
     if response.status_code == 200:
         response = json.loads(response.text)
         print(response)
-        event["final"] = response
+        event["body"]["final"] = response
         if response["query"]:
             event["continue"] = 1
         else:

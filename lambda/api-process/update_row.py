@@ -10,14 +10,15 @@ def lambda_handler(event, context):
     body = {}
 
     body["rowid"] = event["rowid"]
-    body["name"] = event["name"],
-    body["email"] = event["email"],
-    body["phone"] = event["phone"],
-    body["sector"] = event["sector"],
-    body["region"] = event["region"],
+    body["name"] = event["name"]
+    body["email"] = event["email"]
+    body["phone"] = event["phone"]
+    body["sector"] = event["sector"]
+    body["community"] = event["community"]
+    body["company"] = event["company"]
 
-    body["bucket"] = event["bucket"],
-    body["prefix"] = event["prefix"],
+    body["bucket"] = event["bucket"]
+    body["prefix"] = event["prefix"]
 
     body["creation_date"] = event["creation_date"]
     body["photo_processed"] = event["photo_processed"]
@@ -26,6 +27,9 @@ def lambda_handler(event, context):
 
     body["status_process_description"] = event["change"]["process_description"]
     body["status_process_id"] = int(event["change"]["process_id"])
+    body["superHeroName"] = event["superHeroName"]
+    body["prefix_superhero_1"] = event["prefix_superhero_1"]
+    body["prefix_superhero_2"] = event["prefix_superhero_2"]
     
     del(event["change"])
     

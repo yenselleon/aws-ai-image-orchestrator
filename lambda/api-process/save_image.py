@@ -1,0 +1,38 @@
+import json
+import requests
+import os
+from util import upload_img, create_presigned_url, send_mail_super_hero
+
+
+
+def lambda_handler(event, context):
+
+    print(event)
+
+    try:
+        bucket = event["body"]["bucket"]
+        prefix = event["body"]["prefix"]
+        base_name = prefix.split("/")[-1].split(".png")[0]
+        images = event["body"]["final"]["images"]
+        presigned_images = []
+        i = 1
+        for imagen in images:
+            response = requests.get(imagen["original"])
+            image_data = response.content
+            upload_img(bucket, f"super_hero/{base_name}_super_hero_{str(i)}.png", image_data)
+            presigned_url = create_presigned_url(bucket_name=bucket, object_name=f"super_hero/{base_name}_super_hero_{str(i)}.png")
+            presigned_images.append(presigned_url)
+            event["body"][f"prefix_superhero_{str(i)}"] = presigned_url
+            i = i + 1
+
+
+        send_mail_super_hero(email=event["body"]["email"], name=event["body"]["name"], super_hero=event["body"]["superHeroName"], urls=presigned_images)
+
+        return event
+
+    except:
+
+        return {
+            'statusCode': 400,
+            'body': 'Error'
+        }

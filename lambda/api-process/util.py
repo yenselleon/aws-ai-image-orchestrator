@@ -139,6 +139,60 @@ def send_mail(email, name, code):
     return response
 
 
+def send_mail_super_hero(email, name, super_hero, urls):
+
+    #arn:aws:iam::059778066315:role/rol-des
+    sts_client = boto3.client('sts')
+    
+    # asumir el rol de la cuenta A
+    assumed_role = sts_client.assume_role(
+        RoleArn='arn:aws:iam::059778066315:role/rol-des',
+        RoleSessionName='ses_session'
+    )
+
+    # crear una nueva sesión de boto3 con las credenciales de la cuenta A
+    session = boto3.Session(
+        aws_access_key_id=assumed_role['Credentials']['AccessKeyId'],
+        aws_secret_access_key=assumed_role['Credentials']['SecretAccessKey'],
+        aws_session_token=assumed_role['Credentials']['SessionToken']
+    )
+    
+    # usar el cliente SES con la nueva sesión
+    ses_client = session.client('ses', region_name='us-west-2')
+
+    img_url = ''
+    for url in urls:
+        img_url += f'<p><img src="{url}" alt="{super_hero}" width="600" height="600"></p><br />'
+
+    response = ses_client.send_email(
+        Source='emailsender@initiumsoft.com',
+        Destination={
+            'ToAddresses': [
+                email,
+            ],
+        },
+        Message={
+            'Subject': {
+                'Data': f'Le presentamos a {super_hero}',
+            },
+            'Body': {
+                'Html': {
+                    'Data': f'''
+                    <html>
+                        <body>
+                            <h1>Hola {name}!</h1> 
+                            <p>Enviamos acá una foto de {super_hero}</p>
+                            {img_url}
+                        </body>
+                    </html>
+                    ''',
+                },
+            }
+        }
+    )
+    return response
+
+
 def get_parameters(key):
     ''' 
     Return parameters stored in AWS SSM.
@@ -169,3 +223,38 @@ def download_img(bucket_name, file_name, destination):
             print('El archivo no existe en el bucket especificado.')
         else:
             print('Ocurrió un error al descargar el archivo:', e)
+
+def upload_img(bucket_name, object_key, file):
+
+    s3_client = boto3.client('s3')
+
+    try:
+        s3_client.put_object(Body=file, Bucket=bucket_name, Key=object_key)
+    except botocore.exceptions.ClientError as e:
+        if e.response['Error']['Code'] == "404":
+            print('El archivo no existe en el bucket especificado.')
+        else:
+            print('Ocurrió un error al descargar el archivo:', e)
+        
+def create_presigned_url(bucket_name, object_name, expiration=600000):
+    """Generate a presigned URL to share an S3 object
+
+    :param bucket_name: string
+    :param object_name: string
+    :param expiration: Time in seconds for the presigned URL to remain valid
+    :return: Presigned URL as string. If error, returns None.
+    """
+
+    # Generate a presigned URL for the S3 object
+    s3_client = boto3.client('s3')
+    try:
+        response = s3_client.generate_presigned_url('get_object',
+                                                    Params={'Bucket': bucket_name,
+                                                            'Key': object_name},
+                                                    ExpiresIn=expiration)
+    except ClientError as e:
+        print(e)
+        return None
+
+    # The response contains the presigned URL
+    return response
