@@ -6,6 +6,14 @@ table_dynamo = os.environ['TABLE_NAME']
 keys_validation_list = [
     "name",
     "email",
+    "sector",
+    "community",
+    "company"
+]
+
+keys_clean_list = [
+    "name",
+    "email",
     "phone",
     "sector",
     "community",
@@ -40,7 +48,7 @@ def lambda_handler(event, context):
         
         if validation["result"]:
             
-            body = clean_dictionary(body, keys_validation_list)
+            body = clean_dictionary(body, keys_clean_list)
 
             uuid = generate_uuid(body["email"])
         
@@ -57,7 +65,7 @@ def lambda_handler(event, context):
                 body["token"] = generate_token()
                 body["status_process_id"] = 0
                 body["status_process_description"] = "No ha comenzado"
-                body["creation_date"] = nowSpain.strftime('%Y-%m-%d')
+                body["creation_date"] = nowSpain.strftime('%Y-%m-%d %H:%M:%S.%f')
 
                 result_insert = put_dynamo(table_dynamo, body)
 

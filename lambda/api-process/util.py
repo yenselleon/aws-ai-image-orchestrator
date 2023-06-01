@@ -162,7 +162,7 @@ def send_mail_super_hero(email, name, super_hero, urls):
 
     img_url = ''
     for url in urls:
-        img_url += f'<p><img src="{url}" alt="{super_hero}" width="600" height="600"></p><br />'
+        img_url += f'<p><img src="{url}" alt="{super_hero}" width="640" height="640"></p><br />'
 
     response = ses_client.send_email(
         Source='emailsender@initiumsoft.com',

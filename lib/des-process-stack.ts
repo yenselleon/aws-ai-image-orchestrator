@@ -1290,7 +1290,7 @@ export class DesProcessStack extends cdk.Stack {
       
 
       const waitReintentar21 = new sfn.Wait(this, `Espera imagen${suffixDeveloper}`, {
-        time: sfn.WaitTime.duration(cdk.Duration.seconds(30))
+        time: sfn.WaitTime.duration(cdk.Duration.seconds(10))
       });
       choiceIa4Process20.when(sfn.Condition.numberEquals('$.Payload.continue', 1), waitReintentar21);
       waitReintentar21.next(applyIA3Process18);
