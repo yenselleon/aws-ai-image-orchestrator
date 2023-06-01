@@ -85,8 +85,11 @@ def lambda_handler(event, context):
                     body["status_process_description"] = json_data["status_process_description"]
                     body["creation_date"] = json_data["creation_date"]
                     body["bucket"] = 'des-images-initium'
-                    body["prefix_superhero_1"] = ''
-                    body["prefix_superhero_2"] = ''
+                    body["prefix_superhero_1"] = ""
+                    body["prefix_superhero_2"] = ""
+                    body["gender"] = ""
+                    body["emotion"] = ""
+                    body["AgeRange"] = ""
 
                     print(body)
                     

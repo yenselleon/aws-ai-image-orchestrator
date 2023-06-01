@@ -26,8 +26,9 @@ def lambda_handler(event, context):
     res = event["body"]["res"][0]
     maxAge = res["AgeRange"]["High"]
     minAge = res["AgeRange"]["Low"]
-    gender = genders[res["Gender"]["Value"]]
-    superhero = superheros[res["Gender"]["Value"]]
+    #gender = genders[res["Gender"]["Value"]]
+    #superhero = superheros[res["Gender"]["Value"]]
+    gender = res["Gender"]["Value"]
 
     url = 'https://web-backend-prod.zmo.ai/api/v1.0/microTask/image/controlNet'
     headers = {
@@ -50,7 +51,7 @@ def lambda_handler(event, context):
         "numOfImages": 1,
         "originalImage": f"https://zmo-image.oss-accelerate.aliyuncs.com/frontend-upload/dalle/{creation_date}/{rowid}",
         "resolution": "640x640",
-        "subject": f"superhero {gender} comic style artwork, highly detailed, comic book cover using uploaded image. {superhero} style, presever skin color, hair color, mouth position and facial charasterict",
+        "subject": f"superhero comic style artwork, highly detailed, comic book cover using uploaded image. Captain America style, the gender is {gender}, presever skin color, eye color and facial charasterict",
         "type": "canny"
     }
 

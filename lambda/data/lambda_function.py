@@ -75,6 +75,10 @@ def lambda_handler(event, context):
                     emotion = 'DESCONOCIDO'
                 gender = genders[res["Gender"]["Value"]]
 
+                event["gender"] = gender
+                event["emotion"] = emotion
+                event["AgeRange"] = res["AgeRange"]["Low"]+" - "+res["AgeRange"]["High"]
+
                 row["age"] = age
                 row["emotion"] = emotion
                 row["gender"] = gender
