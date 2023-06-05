@@ -44,7 +44,10 @@ export const handler = async(event) => {
             status_process_id: event.status_process_id,
             superHeroName: event.superHeroName,
             prefix_superhero_1: event.prefix_superhero_1,
-            prefix_superhero_2: event.prefix_superhero_2
+            prefix_superhero_2: event.prefix_superhero_2,
+            gender: event.gender,
+            emotion: event.emotion,
+            AgeRange: event.AgeRange
           },
         };
         console.log(responseFaceDetection.FaceDetails);

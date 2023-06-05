@@ -30,9 +30,14 @@ def lambda_handler(event, context):
     body["superHeroName"] = event["superHeroName"]
     body["prefix_superhero_1"] = event["prefix_superhero_1"]
     body["prefix_superhero_2"] = event["prefix_superhero_2"]
-    body["gender"] = event["gender"]
-    body["emotion"] = event["emotion"]
-    body["AgeRange"] = event["AgeRange"]
+    try:
+        body["gender"] = event["gender"]
+        body["emotion"] = event["emotion"]
+        body["AgeRange"] = event["AgeRange"]
+    except:
+        body["gender"] = ""
+        body["emotion"] = ""
+        body["AgeRange"] = ""
     
     del(event["change"])
     
