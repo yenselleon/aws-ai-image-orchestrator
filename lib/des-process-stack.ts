@@ -9,7 +9,7 @@ import * as apigatewayv2 from 'aws-cdk-lib/aws-apigatewayv2';
 import * as sfn from 'aws-cdk-lib/aws-stepfunctions';
 import * as tasks from 'aws-cdk-lib/aws-stepfunctions-tasks';
 import * as lambdaEventSources from 'aws-cdk-lib/aws-lambda-event-sources';
-import { Lambda } from 'aws-cdk-lib/aws-ses-actions';
+import * as ssm from 'aws-cdk-lib/aws-ssm';
 
 interface DesProcessStackProps extends cdk.StackProps {
   bucketImagesName: string,
@@ -36,6 +36,10 @@ export class DesProcessStack extends cdk.Stack {
       });
       /** End Cloudwatch Lambda */
 
+      /** Start ARN de SES */
+      const arn_role_ses = ssm.StringParameter.valueForStringParameter(this, 'DES-2023-ROLE-SES'); 
+      /** End ARN de SES */
+
       /** Start SQS AND DynamoDB */
 
       const queue = this.createQueue(suffixDeveloper);
@@ -47,7 +51,7 @@ export class DesProcessStack extends cdk.Stack {
 
       /** Start Lambda Functions */
 
-      const lambdaRegistry = this.createLambdaRegistry(dynamoTable, cloudwatch_create_log_groups, suffixDeveloper);
+      const lambdaRegistry = this.createLambdaRegistry(dynamoTable, cloudwatch_create_log_groups, arn_role_ses, suffixDeveloper);
       const lambdaVerifyToken = this.createLambdaVerifyToken(dynamoTable, cloudwatch_create_log_groups, suffixDeveloper);
       const lambdaUpdateRow = this.createLambdaUpdateRow(dynamoTable, cloudwatch_create_log_groups, suffixDeveloper);
       const lambdaSendTask = this.createLambdaSendTask(queue, dynamoTable, cloudwatch_create_log_groups, suffixDeveloper);
@@ -58,7 +62,8 @@ export class DesProcessStack extends cdk.Stack {
       const LambdaIA2 = this.createLambdaIA2(props, cloudwatch_create_log_groups, suffixDeveloper);
       const LambdaIA3 = this.createLambdaIA3(cloudwatch_create_log_groups, suffixDeveloper);
       const LambdaIA4 = this.createLambdaIA4(cloudwatch_create_log_groups, suffixDeveloper);
-      const LambdaSavePhoto = this.createLambdaSavePhoto(props, cloudwatch_create_log_groups, suffixDeveloper);
+      const LambdaSavePhoto = this.createLambdaSavePhoto(props, cloudwatch_create_log_groups, arn_role_ses, suffixDeveloper);
+      const LambdaErrorPhoto = this.createLambdaErrorPhoto(dynamoTable, cloudwatch_create_log_groups, arn_role_ses, suffixDeveloper)
 
       const lambdaConnectionsWs = this.createLambdaForConnectionWS(connectionsTable, cloudwatch_create_log_groups, suffixDeveloper);
       const lambdaDeleteConnections = this.createLambdaForDeleteconnections(connectionsTable, cloudwatch_create_log_groups, suffixDeveloper)
@@ -69,7 +74,7 @@ export class DesProcessStack extends cdk.Stack {
       /** End Lambda Functions */
       
       /** Start Step Function */
-      const stateMachine = this.stateMachineDes(suffixDeveloper, lambdaProcessRekognition, lambdaProcessData, lambdaUpdateRow, LambdaIA1, LambdaIA2, LambdaIA3, LambdaIA4, LambdaSavePhoto);
+      const stateMachine = this.stateMachineDes(suffixDeveloper, lambdaProcessRekognition, lambdaProcessData, lambdaUpdateRow, LambdaIA1, LambdaIA2, LambdaIA3, LambdaIA4, LambdaSavePhoto, LambdaErrorPhoto);
       /** End Step Function */
       
       /** Start Lambda with SQS Trigger */
@@ -428,7 +433,7 @@ export class DesProcessStack extends cdk.Stack {
     /******************************************************/
     /******************************************************/
 
-    private createLambdaRegistry(table: dynamodb.Table, cloudwatch: iam.PolicyStatement, suffixDeveloper: string){
+    private createLambdaRegistry(table: dynamodb.Table, cloudwatch: iam.PolicyStatement, arn_role_ses: string, suffixDeveloper: string){
 
       const lambdaRegistryRole = new iam.Role(this, `lambda-role-registry-des-handler${suffixDeveloper}`, {
         assumedBy: new iam.ServicePrincipal('lambda.amazonaws.com'),
@@ -441,7 +446,7 @@ export class DesProcessStack extends cdk.Stack {
                 sid: 'AllowAssumeRole',
                 effect: iam.Effect.ALLOW,
                 actions: ['sts:AssumeRole'],
-                resources: ['arn:aws:iam::059778066315:role/rol-des']
+                resources: [arn_role_ses]
               }),
               new iam.PolicyStatement({
                 sid: 'AllowSESSendEmail',
@@ -471,7 +476,8 @@ export class DesProcessStack extends cdk.Stack {
         role: lambdaRegistryRole,
         timeout: cdk.Duration.seconds(20),
         environment:{
-          "TABLE_NAME": table.tableName
+          "TABLE_NAME": table.tableName,
+          "ROLE_SES": "DES-2023-ROLE-SES"
         },
         logRetention: cdk.aws_logs.RetentionDays.ONE_WEEK
       });
@@ -582,9 +588,19 @@ export class DesProcessStack extends cdk.Stack {
             `${queue.queueArn}`
         ]
       });
+
+      const ssmPermission = new iam.PolicyStatement({
+        actions: [
+          "ssm:GetParameter", 
+          "ssm:GetParameters"
+        ],
+        effect: iam.Effect.ALLOW,
+        resources: ['*'],
+      });
   
       lambdaSendTaskRole.addToPolicy(dynamo_put_item_policy);
       lambdaSendTaskRole.addToPolicy(sqs_put_item_policy);
+      lambdaSendTaskRole.addToPolicy(ssmPermission);
       lambdaSendTaskRole.addToPolicy(cloudwatch);
   
   
@@ -636,6 +652,7 @@ export class DesProcessStack extends cdk.Stack {
       });
       
     }
+
     private  createLambdaForConnectionWS(table: dynamodb.Table, cloudwatch: iam.PolicyStatement, suffixDeveloper: string) {
 
       const lambdaConnectionsWsRole = new iam.Role(this, `lambda-role-ws-connections-des-handler${suffixDeveloper}`, {
@@ -1090,7 +1107,7 @@ export class DesProcessStack extends cdk.Stack {
 
     }
 
-    private createLambdaSavePhoto(props: DesProcessStackProps, cloudwatch: iam.PolicyStatement, suffixDeveloper: string){
+    private createLambdaSavePhoto(props: DesProcessStackProps, cloudwatch: iam.PolicyStatement, arn_role_ses: string, suffixDeveloper: string){
 
       const lambdaSavePhotoRole = new iam.Role(this, `lambda-role-save-photo-des-handler${suffixDeveloper}`, {
         assumedBy: new iam.ServicePrincipal('lambda.amazonaws.com'),
@@ -1103,7 +1120,7 @@ export class DesProcessStack extends cdk.Stack {
                 sid: 'AllowAssumeRole',
                 effect: iam.Effect.ALLOW,
                 actions: ['sts:AssumeRole'],
-                resources: ['arn:aws:iam::059778066315:role/rol-des']
+                resources: [arn_role_ses]
               }),
               new iam.PolicyStatement({
                 sid: 'AllowSESSendEmail',
@@ -1147,6 +1164,75 @@ export class DesProcessStack extends cdk.Stack {
         handler: 'save_image.lambda_handler',
         role: lambdaSavePhotoRole,
         timeout: cdk.Duration.seconds(80),
+        environment:{
+          "ROLE_SES": "DES-2023-ROLE-SES"
+        },
+        logRetention: cdk.aws_logs.RetentionDays.ONE_WEEK
+      });
+
+    }
+
+    private createLambdaErrorPhoto(table: dynamodb.Table, cloudwatch: iam.PolicyStatement, arn_role_ses: string, suffixDeveloper: string){
+
+      const lambdaErrorPhotoRole = new iam.Role(this, `lambda-role-error-photo-des-handler${suffixDeveloper}`, {
+        assumedBy: new iam.ServicePrincipal('lambda.amazonaws.com'),
+        roleName: `lambda-role-error-photo-des${suffixDeveloper}`,
+        description: 'Rol para función lambda que envía el prompt al proceso de IA.',
+        inlinePolicies: {
+          'AllowAssumeRoleAndSESSendEmail': new iam.PolicyDocument({
+            statements: [
+              new iam.PolicyStatement({
+                sid: 'AllowAssumeRole',
+                effect: iam.Effect.ALLOW,
+                actions: ['sts:AssumeRole'],
+                resources: [arn_role_ses]
+              }),
+              new iam.PolicyStatement({
+                sid: 'AllowSESSendEmail',
+                effect: iam.Effect.ALLOW,
+                actions: ['ses:SendEmail'],
+                resources: ['*']
+              })
+            ]
+          })
+        }
+      });
+      
+      const dynamo_put_item_policy = new iam.PolicyStatement({
+        effect: iam.Effect.ALLOW,
+        actions:[
+          'dynamodb:PutItem','dynamodb:Query', 'dynamodb:Scan', 'dynamodb:GetItem', 'dynamodb:BatchGetItem'
+        ],
+        resources:[
+            `${table.tableArn}`,
+            `${table.tableArn}/*`
+        ]
+      });
+
+      const ssmPermission = new iam.PolicyStatement({
+        actions: [
+          "ssm:GetParameter", 
+          "ssm:GetParameters"
+        ],
+        effect: iam.Effect.ALLOW,
+        resources: ['*'],
+      });
+
+      lambdaErrorPhotoRole.addToPolicy(cloudwatch);
+      lambdaErrorPhotoRole.addToPolicy(ssmPermission);
+      lambdaErrorPhotoRole.addToPolicy(dynamo_put_item_policy);
+  
+      return new lambda.Function(this, `ErrorPhotoDesHandler${suffixDeveloper}`, {
+        functionName: `ErrorPhotoDes${suffixDeveloper}`,
+        runtime: lambda.Runtime.PYTHON_3_7,
+        code: lambda.Code.fromAsset('lambda/api-process'),
+        handler: 'error_photo.lambda_handler',
+        role: lambdaErrorPhotoRole,
+        timeout: cdk.Duration.seconds(80),
+        environment:{
+          "TABLE_NAME": table.tableName,
+          "ROLE_SES": "DES-2023-ROLE-SES"
+        },
         logRetention: cdk.aws_logs.RetentionDays.ONE_WEEK
       });
 
@@ -1158,7 +1244,7 @@ export class DesProcessStack extends cdk.Stack {
     /******************************************************/
     /******************************************************/
 
-    private stateMachineDes(suffixDeveloper: string, lambdaProcessRekognition: lambda.Function, lambdaProcessData: lambda.Function, lambdaUpdateRow: lambda.Function, LambdaIA1: lambda.Function, LambdaIA2: lambda.Function, LambdaIA3: lambda.Function, LambdaIA4: lambda.Function, LambdaSavePhoto: lambda.Function) {
+    private stateMachineDes(suffixDeveloper: string, lambdaProcessRekognition: lambda.Function, lambdaProcessData: lambda.Function, lambdaUpdateRow: lambda.Function, LambdaIA1: lambda.Function, LambdaIA2: lambda.Function, LambdaIA3: lambda.Function, LambdaIA4: lambda.Function, LambdaSavePhoto: lambda.Function, LambdaErrorPhoto: lambda.Function) {
       const stateMachineRole = new iam.Role(this, `state-machine-role-des-handler${suffixDeveloper}`, {
           assumedBy: new iam.ServicePrincipal('states.amazonaws.com'),
           roleName: `statemachine-role-des-handler${suffixDeveloper}`,
@@ -1189,9 +1275,22 @@ export class DesProcessStack extends cdk.Stack {
         resultPath: "$",   
       });
 
+      const choiceRekognitionProcess4 = new sfn.Choice(this, `¿Rekognition detectó personas${suffixDeveloper}?`);
+
+      
       const waitRekognitionProcess4 = new sfn.Wait(this, `Espera Rekognition${suffixDeveloper}`, {
         time: sfn.WaitTime.duration(cdk.Duration.seconds(20))
       });
+      
+      choiceRekognitionProcess4.when(sfn.Condition.numberGreaterThan('$.Payload.persons_number', 0), waitRekognitionProcess4);
+
+      const applyErrorPhotoProcess4 = new tasks.LambdaInvoke(this, `Notificar error en foto${suffixDeveloper}`, {
+        lambdaFunction: LambdaErrorPhoto,
+        inputPath: "$",
+        outputPath: "$",
+        resultPath: "$",
+      });
+      choiceRekognitionProcess4.otherwise(applyErrorPhotoProcess4);
       
       const passAnalyticsProcess5= new sfn.Pass(this, `Agregar datos de paso 2${suffixDeveloper}`, {
         result: sfn.Result.fromObject({
@@ -1340,6 +1439,16 @@ export class DesProcessStack extends cdk.Stack {
       });
       passFinishProcess23.next(updateFinishProcess24);
 
+      waitRekognitionProcess4
+      .next(passAnalyticsProcess5)
+      .next(updateAnalyticsProcess6)
+      .next(applyAnalyticsProcess7)
+      .next(waitConvertImage8)
+      .next(passImageIaProcess9)
+      .next(updateAnalyticsProcess10)
+      .next(applyIA1Process11)
+      .next(choiceIa1Process12)
+      
   
       return new sfn.StateMachine(this, `state-machine-des${suffixDeveloper}`, {
         stateMachineType: sfn.StateMachineType.STANDARD,
@@ -1348,15 +1457,16 @@ export class DesProcessStack extends cdk.Stack {
         definition: passRekognitionProcess1
         .next(updateRekognitionProcess2)
         .next(applyRekognitionProcess3)
-        .next(waitRekognitionProcess4)
-        .next(passAnalyticsProcess5)
-        .next(updateAnalyticsProcess6)
-        .next(applyAnalyticsProcess7)
-        .next(waitConvertImage8)
-        .next(passImageIaProcess9)
-        .next(updateAnalyticsProcess10)
-        .next(applyIA1Process11)
-        .next(choiceIa1Process12)
+        .next(choiceRekognitionProcess4)
+        // .next(waitRekognitionProcess4)
+        // .next(passAnalyticsProcess5)
+        // .next(updateAnalyticsProcess6)
+        // .next(applyAnalyticsProcess7)
+        // .next(waitConvertImage8)
+        // .next(passImageIaProcess9)
+        // .next(updateAnalyticsProcess10)
+        // .next(applyIA1Process11)
+        // .next(choiceIa1Process12)
       });  
     }
 

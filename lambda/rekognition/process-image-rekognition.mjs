@@ -1,4 +1,5 @@
 import { RekognitionClient, DetectFacesCommand } from "@aws-sdk/client-rekognition"; 
+import { count } from "console";
 const client = new RekognitionClient({ region: "eu-west-1" });
 
 export const handler = async(event) => {
@@ -28,6 +29,7 @@ export const handler = async(event) => {
             status: true,
             message: 'La imagen ha sido procesada correctamente',
             res: responseFaceDetection.FaceDetails,
+            persons_number: responseFaceDetection.FaceDetails.length,
             rowid: event.rowid,
             name: event.name,
             email: event.email,

@@ -1,8 +1,8 @@
 import json
 import requests
 import os
-from util import upload_img, create_presigned_url, send_mail_super_hero
-
+from util import upload_img, create_presigned_url, send_email_super_hero, get_parameters
+ROLE_SES = os.environ['ROLE_SES']
 
 
 def lambda_handler(event, context):
@@ -25,8 +25,8 @@ def lambda_handler(event, context):
             event["body"][f"prefix_superhero_{str(i)}"] = presigned_url
             i = i + 1
 
-
-        send_mail_super_hero(email=event["body"]["email"], name=event["body"]["name"], super_hero=event["body"]["superHeroName"], urls=presigned_images)
+        role_ses = get_parameters(ROLE_SES)
+        send_email_super_hero(email=event["body"]["email"], name=event["body"]["name"], super_hero=event["body"]["superHeroName"], urls=presigned_images, role_ses=role_ses)
 
         return event
 

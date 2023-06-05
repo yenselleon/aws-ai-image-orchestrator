@@ -89,14 +89,14 @@ def generate_token():
     numero_formateado = str(numero).zfill(6)
     return numero_formateado
 
-def send_mail(email, name, code):
+def send_email(email, name, code, role_ses):
 
     #arn:aws:iam::059778066315:role/rol-des
     sts_client = boto3.client('sts')
     
     # asumir el rol de la cuenta A
     assumed_role = sts_client.assume_role(
-        RoleArn='arn:aws:iam::059778066315:role/rol-des',
+        RoleArn=role_ses,
         RoleSessionName='ses_session'
     )
 
@@ -139,14 +139,14 @@ def send_mail(email, name, code):
     return response
 
 
-def send_mail_super_hero(email, name, super_hero, urls):
+def send_email_super_hero(email, name, super_hero, urls, role_ses):
 
     #arn:aws:iam::059778066315:role/rol-des
     sts_client = boto3.client('sts')
     
     # asumir el rol de la cuenta A
     assumed_role = sts_client.assume_role(
-        RoleArn='arn:aws:iam::059778066315:role/rol-des',
+        RoleArn=role_ses,
         RoleSessionName='ses_session'
     )
 
@@ -183,6 +183,55 @@ def send_mail_super_hero(email, name, super_hero, urls):
                             <h1>Hola {name}!</h1> 
                             <p>Enviamos acá una foto de {super_hero}</p>
                             {img_url}
+                        </body>
+                    </html>
+                    ''',
+                },
+            }
+        }
+    )
+    return response
+
+
+def send_email_no_people(email, name, rowid, code, role_ses):
+
+    sts_client = boto3.client('sts')
+    
+    # asumir el rol de la cuenta A
+    assumed_role = sts_client.assume_role(
+        RoleArn=role_ses,
+        RoleSessionName='ses_session'
+    )
+
+    # crear una nueva sesión de boto3 con las credenciales de la cuenta A
+    session = boto3.Session(
+        aws_access_key_id=assumed_role['Credentials']['AccessKeyId'],
+        aws_secret_access_key=assumed_role['Credentials']['SecretAccessKey'],
+        aws_session_token=assumed_role['Credentials']['SessionToken']
+    )
+    
+    # usar el cliente SES con la nueva sesión
+    ses_client = session.client('ses', region_name='us-west-2')
+
+    response = ses_client.send_email(
+        Source='emailsender@initiumsoft.com',
+        Destination={
+            'ToAddresses': [
+                email,
+            ],
+        },
+        Message={
+            'Subject': {
+                'Data': f'Código de aplicación Cartoon',
+            },
+            'Body': {
+                'Html': {
+                    'Data': f'''
+                    <html>
+                        <body>
+                            <h1>Hola {name}!</h1> 
+                            <p>Enviamos nuevamente el código OTP: {code}</p>
+                            <p>Para continuar el proceso haga click <a href="https://?rowid={rowid}">aquí</a></p>
                         </body>
                     </html>
                     ''',

@@ -1,8 +1,9 @@
-from util import validation_nulls, generate_uuid, clean_dictionary, put_dynamo, get_row_dynamo, generate_token, send_mail
+from util import validation_nulls, generate_uuid, clean_dictionary, put_dynamo, get_row_dynamo, generate_token, send_email, get_parameters
 import json
 import os
 from datetime import datetime,timedelta
 table_dynamo = os.environ['TABLE_NAME']
+ROLE_SES = os.environ['ROLE_SES']
 keys_validation_list = [
     "name",
     "email",
@@ -71,7 +72,9 @@ def lambda_handler(event, context):
 
                 print("Resultado Insert", result_insert)
 
-                send_mail(body["email"], body["name"], body["token"])
+                role_ses = get_parameters(ROLE_SES)
+
+                send_email(body["email"], body["name"], body["token"], role_ses)
 
                 return {
                     "statusCode": 200,
