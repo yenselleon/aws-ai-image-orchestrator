@@ -13,6 +13,7 @@ import * as ssm from 'aws-cdk-lib/aws-ssm';
 
 interface DesProcessStackProps extends cdk.StackProps {
   bucketImagesName: string,
+  bucketImagesPublicName: string,
   bucketDataName: string
 }
 
@@ -1149,7 +1150,9 @@ export class DesProcessStack extends cdk.Stack {
         ],
         resources: [
           `arn:aws:s3:::${props.bucketImagesName}`,
-          `arn:aws:s3:::${props.bucketImagesName}/*`
+          `arn:aws:s3:::${props.bucketImagesName}/*`,
+          `arn:aws:s3:::${props.bucketImagesPublicName}`,
+          `arn:aws:s3:::${props.bucketImagesPublicName}/*`
         ]
       });
 
@@ -1165,7 +1168,8 @@ export class DesProcessStack extends cdk.Stack {
         role: lambdaSavePhotoRole,
         timeout: cdk.Duration.seconds(80),
         environment:{
-          "ROLE_SES": "DES-2023-ROLE-SES"
+          "ROLE_SES": "DES-2023-ROLE-SES",
+          "PUBLIC_BUCKET": props.bucketImagesPublicName
         },
         logRetention: cdk.aws_logs.RetentionDays.ONE_WEEK
       });

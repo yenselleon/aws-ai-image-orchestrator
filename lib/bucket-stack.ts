@@ -8,6 +8,7 @@ import { Construct } from 'constructs';
 
 interface BucketStackProps extends StackProps {
   bucketImagesName: string,
+  bucketImagesPublicName: string
   bucketDataName: string
 }
 
@@ -30,6 +31,14 @@ export class BucketStack extends Stack {
       bucketName: `${props.bucketImagesName}${suffixDeveloper}`,
       publicReadAccess: false,
       blockPublicAccess: s3.BlockPublicAccess.BLOCK_ALL,
+      encryption: s3.BucketEncryption.S3_MANAGED,
+      enforceSSL: true,
+      removalPolicy: RemovalPolicy.RETAIN
+    });
+
+    new s3.Bucket(this, `${props.bucketImagesPublicName}${suffixDeveloper}`, {
+      bucketName: `${props.bucketImagesPublicName}${suffixDeveloper}`,
+      publicReadAccess: true,
       encryption: s3.BucketEncryption.S3_MANAGED,
       enforceSSL: true,
       removalPolicy: RemovalPolicy.RETAIN
