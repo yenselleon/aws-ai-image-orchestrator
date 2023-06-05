@@ -1046,7 +1046,8 @@ export class DesProcessStack extends cdk.Stack {
         timeout: cdk.Duration.seconds(80),
         environment: {
           "TOKEN": "DES-2023-IA-TOON-TOKEN",
-          "IDENTIFY": "DES-2023-IA-TOON-IDENTIFY"
+          "IDENTIFY": "DES-2023-IA-TOON-IDENTIFY",
+          "PROMPT": "DES-2023-IA-TOON-PROMPT"
         },
         logRetention: cdk.aws_logs.RetentionDays.ONE_WEEK
       });

@@ -1,9 +1,11 @@
+from cmd import PROMPT
 import json
 import requests
 import os
 from util import get_parameters
 TOKEN = os.environ['TOKEN']
 IDENTIFY = os.environ['IDENTIFY']
+PROMPT = os.environ['PROMPT']
 
 genders ={
     "Male": "man",
@@ -21,6 +23,7 @@ def lambda_handler(event, context):
 
     token = get_parameters(TOKEN)
     identify = get_parameters(IDENTIFY)
+    prompt = get_parameters(PROMPT)
     rowid = event["body"]["rowid"]
     creation_date = event["body"]["creation_date"]
     res = event["body"]["res"][0]
@@ -51,10 +54,9 @@ def lambda_handler(event, context):
         "numOfImages": 2,
         "originalImage": f"https://zmo-image.oss-accelerate.aliyuncs.com/frontend-upload/dalle/{creation_date}/{rowid}",
         "resolution": "640x640",
-        "subject": f"superhero {gender} comic style artwork, highly detailed, comic book cover using uploaded image, keep facial details. ",
+        "subject": prompt.replace('#gender#', gender),
         "type": "canny"
     }
-    # f"superhero comic style artwork, highly detailed, comic book cover using uploaded image. Captain America style, the gender is {gender}, presever skin color, eye color and facial charasterict"
 
     print(data)
 
