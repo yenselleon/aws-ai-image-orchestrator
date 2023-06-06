@@ -466,7 +466,17 @@ export class DesProcessStack extends cdk.Stack {
         }
       });
 
+      const ssmPermission = new iam.PolicyStatement({
+        actions: [
+          "ssm:GetParameter", 
+          "ssm:GetParameters"
+        ],
+        effect: iam.Effect.ALLOW,
+        resources: ['*'],
+      });
+
       lambdaRegistryRole.addToPolicy(cloudwatch);
+      lambdaRegistryRole.addToPolicy(ssmPermission);
   
   
       return new lambda.Function(this, `RegistryDesHandler${suffixDeveloper}`, {
@@ -1065,7 +1075,8 @@ export class DesProcessStack extends cdk.Stack {
         environment: {
           "TOKEN": "DES-2023-IA-TOON-TOKEN",
           "IDENTIFY": "DES-2023-IA-TOON-IDENTIFY",
-          "PROMPT": "DES-2023-IA-TOON-PROMPT"
+          "PROMPT": "DES-2023-IA-TOON-PROMPT",
+          "IMAGE_WEIGHT": "DES-2023-IA-TOON-IMAGE-WEIGHT"
         },
         logRetention: cdk.aws_logs.RetentionDays.ONE_WEEK
       });
@@ -1286,7 +1297,7 @@ export class DesProcessStack extends cdk.Stack {
         time: sfn.WaitTime.duration(cdk.Duration.seconds(20))
       });
       
-      choiceRekognitionProcess4.when(sfn.Condition.numberGreaterThan('$.Payload.persons_number', 0), waitRekognitionProcess4);
+      choiceRekognitionProcess4.when(sfn.Condition.numberGreaterThan('$.persons_number', 0), waitRekognitionProcess4);
 
       const applyErrorPhotoProcess4 = new tasks.LambdaInvoke(this, `Notificar error en foto${suffixDeveloper}`, {
         lambdaFunction: LambdaErrorPhoto,

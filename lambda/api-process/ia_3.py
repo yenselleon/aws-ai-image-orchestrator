@@ -6,6 +6,7 @@ from util import get_parameters
 TOKEN = os.environ['TOKEN']
 IDENTIFY = os.environ['IDENTIFY']
 PROMPT = os.environ['PROMPT']
+IMAGE_WEIGHT = os.environ['IMAGE_WEIGHT']
 
 genders ={
     "Male": "man",
@@ -24,6 +25,7 @@ def lambda_handler(event, context):
     token = get_parameters(TOKEN)
     identify = get_parameters(IDENTIFY)
     prompt = get_parameters(PROMPT)
+    image_weight = get_parameters(IMAGE_WEIGHT)
     rowid = event["body"]["rowid"]
     creation_date = event["body"]["creation_date"]
     res = event["body"]["res"][0]
@@ -50,7 +52,7 @@ def lambda_handler(event, context):
 
     data = {
         "categoryId": "fa55c58f75084b4ca292d74300d2322a",
-        "imageWeight": 71,
+        "imageWeight": int(image_weight),
         "numOfImages": 2,
         "originalImage": f"https://zmo-image.oss-accelerate.aliyuncs.com/frontend-upload/dalle/{creation_date}/{rowid}",
         "resolution": "640x640",
@@ -69,7 +71,5 @@ def lambda_handler(event, context):
 
     else: 
 
-        return {
-            'statusCode': 400,
-            'body': 'Error'
-        }
+        event["statusCode"] = 400
+        return event

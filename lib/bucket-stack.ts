@@ -39,6 +39,7 @@ export class BucketStack extends Stack {
     new s3.Bucket(this, `${props.bucketImagesPublicName}${suffixDeveloper}`, {
       bucketName: `${props.bucketImagesPublicName}${suffixDeveloper}`,
       publicReadAccess: true,
+      blockPublicAccess: s3.BlockPublicAccess.BLOCK_ACLS,
       encryption: s3.BucketEncryption.S3_MANAGED,
       enforceSSL: true,
       removalPolicy: RemovalPolicy.RETAIN

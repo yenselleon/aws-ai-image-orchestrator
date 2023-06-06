@@ -58,8 +58,5 @@ def lambda_handler(event, context):
         return event
         
     else: 
-
-        return {
-            'statusCode': 400,
-            'body': 'Error'
-        }
+        event["statusCode"] = 400
+        return event

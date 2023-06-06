@@ -230,8 +230,8 @@ def send_email_no_people(email, name, rowid, code, role_ses):
                     <html>
                         <body>
                             <h1>Hola {name}!</h1> 
-                            <p>Enviamos nuevamente el código OTP: {code}</p>
-                            <p>Para continuar el proceso haga click <a href="https://?rowid={rowid}">aquí</a></p>
+                            <p>No hemos detectado ninguna persona en la foto que has enviado, por lo tanto te enviamos nuevamente el código OTP: {code}</p>
+                            <p>Para continuar el proceso haga click <a href="https://master.dvps0wni6y3g1.amplifyapp.com/otp_validation?rowid={rowid}">aquí</a></p>
                         </body>
                     </html>
                     ''',

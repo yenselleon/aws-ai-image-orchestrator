@@ -14,14 +14,21 @@ def lambda_handler(event, context):
 
     if response.status_code == 200:
 
-        return {
-            'statusCode': 200,
-            'body': event
-        }
+        try:
+
+            return {
+                'statusCode': 200,
+                'body': event["body"]
+            }
+
+        except: 
+            
+            return {
+                'statusCode': 200,
+                'body': event
+            }
 
     else: 
 
-        return {
-            'statusCode': 400,
-            'body': 'Error'
-        }
+        event["statusCode"] = 400
+        return event

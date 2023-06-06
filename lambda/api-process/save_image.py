@@ -3,7 +3,7 @@ import requests
 import os
 from util import upload_img, create_presigned_url, send_email_super_hero, get_parameters
 ROLE_SES = os.environ['ROLE_SES']
-PUBLIC_BUCKET = os.environ['PUBLIC_BUCKET']
+public_bucket = os.environ['PUBLIC_BUCKET']
 
 
 def lambda_handler(event, context):
@@ -15,7 +15,6 @@ def lambda_handler(event, context):
         prefix = event["body"]["prefix"]
         base_name = prefix.split("/")[-1].split(".png")[0]
         images = event["body"]["final"]["images"]
-        public_bucket = get_parameters(PUBLIC_BUCKET)
         presigned_images = []
         i = 1
         for imagen in images:
