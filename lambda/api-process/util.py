@@ -184,7 +184,16 @@ def send_email_super_hero(email, name, super_hero, urls, role_ses):
 
     img_url = ''
     for url in urls:
-        img_url += f'<p><img src="{url}" alt="{super_hero}" width="640" height="640"></p><br />'
+        img_url += f' <tr>
+                        <td>
+                            <img
+                            src="{url}"
+                            alt="{super_hero}"
+                            width="640px"
+                            height="640px"
+                            />
+                        </td>
+                        </tr>'
 
     response = ses_client.send_email(
         Source='emailsender@initiumsoft.com',
@@ -203,13 +212,50 @@ def send_email_super_hero(email, name, super_hero, urls, role_ses):
             'Body': {
                 'Html': {
                     'Data': f'''
-                    <html>
-                        <body>
-                            <h1>Hola {name}!</h1> 
-                            <p>Enviamos acá una foto de {super_hero}</p>
-                            {img_url}
-                        </body>
-                    </html>
+                        <html>
+                            <link
+                                href="https://fonts.googleapis.com/css?family=Roboto"
+                                rel="stylesheet"
+                            />
+                            <body style="font-family: 'Roboto', sans-serif; padding :20px">
+                                <table
+                                style=" font-family: 'Roboto', sans-serif; padding: 20px; width: 100%;"
+                                >
+                                <tr>
+                                    <td style="  width: 100% ; ">
+                                    <table
+                                        style=" background: #FFFFFF; border-radius: 12px; padding: 24px ; text-align:center; margin: auto; border: 1px solid #F8C301 "
+                                    >
+                                        <tr>
+                                        <td>
+                                            <img
+                                            src="https://des-images-public-initium.s3.eu-west-1.amazonaws.com/initium-logo.png"
+                                            alt="imagen corporativa"
+                                            />
+                                        </td>
+                                        </tr>
+                                        <tr>
+                                        <td
+                                            style=" color: #727272; margin-bottom:5px; font-size:24px; font-weight: 700;"
+                                        >
+                                            ¡Hola {name}!
+                                        </td>
+                                        </tr>
+                                        <tr>
+                                        <td style=" line-height: 29px ; color: black; font-size: 18px; ">
+                                            <span
+                                            >Acá te dejamos la foto de tu transformación a Super
+                                            Héroe</span
+                                            >
+                                        </td>
+                                        </tr>
+                                        {img_url}
+                                    </table>
+                                    </td>
+                                </tr>
+                                </table>
+                            </body>
+                        </html>
                     ''',
                 },
             }
