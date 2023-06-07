@@ -110,7 +110,7 @@ def send_email(email, name, code, role_ses):
                                     </tr>
                                     <tr>
                                         <td style="  margin-top: 15px;    " align="center">
-                                            <p style="color: #FFC727; font-weight: 700; font-size: 44px; line-height: 29px; letter-spacing: .8rem; width:fit-content ; border: 1px solid #72716F;  padding: 15px; border-radius: 9px; ">1111111</p>
+                                            <p style="color: #FFC727; font-weight: 700; font-size: 44px; line-height: 29px; letter-spacing: .8rem; width:fit-content ; border: 1px solid #72716F;  padding: 15px; border-radius: 9px; ">{code}</p>
                                         </td>
                                     </tr>
                                 </table>
