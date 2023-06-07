@@ -1476,16 +1476,19 @@ export class DesProcessStack extends cdk.Stack {
       choiceIa4Process20.when(sfn.Condition.numberEquals('$.Payload.continue', 1), waitReintentar21);
       waitReintentar21.next(applyIA3Process18);
 
+      const passSaveImageProcess22_1= new sfn.Pass(this, `Filtrar Body${suffixDeveloper}`, {
+        outputPath: "$.Payload.body",
+      });
+      choiceIa4Process20.otherwise(passSaveImageProcess22_1);
 
-      const passSaveImageProcess22= new sfn.Pass(this, `Agregar datos de paso 4${suffixDeveloper}`, {
-        inputPath: "$.Payload",
+      const passSaveImageProcess22_2= new sfn.Pass(this, `Agregar datos de paso 4${suffixDeveloper}`, {
         result: sfn.Result.fromObject({
           process_id: 4,
           process_description: "Enviendo imagen de super heroe"
         }),
         resultPath: '$.change',
       });
-      choiceIa4Process20.otherwise(passSaveImageProcess22);
+      passSaveImageProcess22_1.next(passSaveImageProcess22_2);
 
       const updateSaveImageProcess23 = new tasks.LambdaInvoke(this, `Actualizar registro a id 4${suffixDeveloper}`, {
         lambdaFunction: lambdaUpdateRow,
@@ -1493,12 +1496,11 @@ export class DesProcessStack extends cdk.Stack {
         outputPath: "$",
         resultPath: "$",
       });
-      passSaveImageProcess22.next(updateSaveImageProcess23);
+      passSaveImageProcess22_2.next(updateSaveImageProcess23);
 
       const SavePhotoProcess22 = new tasks.LambdaInvoke(this,`Proceso Save images${suffixDeveloper}`, {
         lambdaFunction: LambdaSavePhoto,
         inputPath: "$.Payload",
-        outputPath: "$.Payload.body",
         resultPath: "$",   
       });
       updateSaveImageProcess23.next(SavePhotoProcess22);
@@ -1515,7 +1517,7 @@ export class DesProcessStack extends cdk.Stack {
 
       const updateFinishProcess24 = new tasks.LambdaInvoke(this, `Actualizar registro a id 5${suffixDeveloper}`, {
         lambdaFunction: lambdaUpdateRow,
-        inputPath: "$",
+        inputPath: "$.Payload",
         outputPath: "$",
         resultPath: "$",
       });
