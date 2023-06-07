@@ -934,7 +934,7 @@ export class DesProcessStack extends cdk.Stack {
         handler: 'execution_eb.lambda_handler',
         // handler: 'execution_trigger.lambda_handler', // Descomentar para ejecución en paralelo
         role: lambdaExecutionSFRole,
-        timeout: cdk.Duration.seconds(10),
+        timeout: cdk.Duration.seconds(60),
         environment:{
           "ARN_STEP_FUNCTION": stepFunction.stateMachineArn,
           "QUEUE_URL": queue.queueUrl
