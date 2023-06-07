@@ -1478,6 +1478,7 @@ export class DesProcessStack extends cdk.Stack {
 
 
       const passSaveImageProcess22= new sfn.Pass(this, `Agregar datos de paso 4${suffixDeveloper}`, {
+        inputPath: "$.Payload",
         result: sfn.Result.fromObject({
           process_id: 4,
           process_description: "Enviendo imagen de super heroe"
