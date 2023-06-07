@@ -325,8 +325,6 @@ export class DesProcessStack extends cdk.Stack {
         });
     }
 
-
-
     private createDeploymentForWebSocket(websocketApi: any, suffixDeveloper: string){
       return new apigatewayv2.CfnDeployment(this, `Deployment${suffixDeveloper}`, {
         apiId: websocketApi.ref,
@@ -1479,22 +1477,22 @@ export class DesProcessStack extends cdk.Stack {
       waitReintentar21.next(applyIA3Process18);
 
 
-      // const passSaveImageProcess22= new sfn.Pass(this, `Agregar datos de paso 4${suffixDeveloper}`, {
-      //   result: sfn.Result.fromObject({
-      //     process_id: 4,
-      //     process_description: "Guardando imagen de super heroe"
-      //   }),
-      //   resultPath: '$.change',
-      // });
-      // choiceIa4Process20.otherwise(passSaveImageProcess22);
+      const passSaveImageProcess22= new sfn.Pass(this, `Agregar datos de paso 4${suffixDeveloper}`, {
+        result: sfn.Result.fromObject({
+          process_id: 4,
+          process_description: "Enviendo imagen de super heroe"
+        }),
+        resultPath: '$.change',
+      });
+      choiceIa4Process20.otherwise(passSaveImageProcess22);
 
-      // const updateSaveImageProcess23 = new tasks.LambdaInvoke(this, `Actualizar registro a id 4${suffixDeveloper}`, {
-      //   lambdaFunction: lambdaUpdateRow,
-      //   inputPath: "$",
-      //   outputPath: "$",
-      //   resultPath: "$",
-      // });
-      // passSaveImageProcess22.next(updateSaveImageProcess23);
+      const updateSaveImageProcess23 = new tasks.LambdaInvoke(this, `Actualizar registro a id 4${suffixDeveloper}`, {
+        lambdaFunction: lambdaUpdateRow,
+        inputPath: "$",
+        outputPath: "$",
+        resultPath: "$",
+      });
+      passSaveImageProcess22.next(updateSaveImageProcess23);
 
       const SavePhotoProcess22 = new tasks.LambdaInvoke(this,`Proceso Save images${suffixDeveloper}`, {
         lambdaFunction: LambdaSavePhoto,
@@ -1502,8 +1500,8 @@ export class DesProcessStack extends cdk.Stack {
         outputPath: "$.Payload.body",
         resultPath: "$",   
       });
-      //updateSaveImageProcess23.next(SavePhotoProcess24);
-      choiceIa4Process20.otherwise(SavePhotoProcess22);
+      updateSaveImageProcess23.next(SavePhotoProcess22);
+      // choiceIa4Process20.otherwise(SavePhotoProcess22);
 
       const passFinishProcess23 = new sfn.Pass(this, `Agregar datos de paso 5${suffixDeveloper}`, {
         result: sfn.Result.fromObject({
