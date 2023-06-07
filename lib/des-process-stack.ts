@@ -10,6 +10,12 @@ import * as sfn from 'aws-cdk-lib/aws-stepfunctions';
 import * as tasks from 'aws-cdk-lib/aws-stepfunctions-tasks';
 import * as lambdaEventSources from 'aws-cdk-lib/aws-lambda-event-sources';
 import * as ssm from 'aws-cdk-lib/aws-ssm';
+import * as cloudwatch from 'aws-cdk-lib/aws-cloudwatch';
+import * as cloudwatchActions from 'aws-cdk-lib/aws-cloudwatch-actions';
+import * as sns from 'aws-cdk-lib/aws-sns';
+import * as sns_subscriptions from 'aws-cdk-lib/aws-sns-subscriptions';
+import * as events from 'aws-cdk-lib/aws-events';
+import * as targets from 'aws-cdk-lib/aws-events-targets';
 
 interface DesProcessStackProps extends cdk.StackProps {
   bucketImagesName: string,
@@ -79,8 +85,22 @@ export class DesProcessStack extends cdk.Stack {
       /** End Step Function */
       
       /** Start Lambda with SQS Trigger */
-      this.createLambdaExecutionSF(stateMachine, queue, cloudwatch_create_log_groups, suffixDeveloper);
+      const LambdaExecutionSF = this.createLambdaExecutionSF(stateMachine, queue, cloudwatch_create_log_groups, suffixDeveloper);
       /** End Lambda with SQS Trigger */
+
+      /** Star SNS */
+      //const snsSuccess = this.createSuccessSNS(LambdaExecutionSF, suffixDeveloper);
+      const snsFail = this.createFailSNS(LambdaExecutionSF, suffixDeveloper);
+      /** End SNS */
+
+      /** Star CloudWatch Alarms */
+      //this.createSuccessMetric(stateMachine, snsSuccess, suffixDeveloper);
+      this.createFailMetric(stateMachine, snsFail, suffixDeveloper);
+      /** End CloudWatch Alarms */
+
+      /** Star EventBridge */
+      this.createEventBridge(LambdaExecutionSF, suffixDeveloper);
+      /** End EventBridge */
       
       /** Start Apigateway Rest */
       
@@ -882,8 +902,9 @@ export class DesProcessStack extends cdk.Stack {
       const state_machine_execution_policy = new iam.PolicyStatement({
         effect: iam.Effect.ALLOW,
         actions: [
-          "states:StartExecution",
-          "states:StartSyncExecution"
+          "states:*"
+          // "states:StartExecution",
+          // "states:StartSyncExecution"
         ],
         resources: [
           `${stepFunction.stateMachineArn}`
@@ -910,18 +931,20 @@ export class DesProcessStack extends cdk.Stack {
         functionName: `StepFunctionExecutionDes${suffixDeveloper}`,
         runtime: lambda.Runtime.PYTHON_3_9,
         code: lambda.Code.fromAsset('lambda/stepfunction'),
-        handler: 'execution.lambda_handler',
+        handler: 'execution_eb.lambda_handler',
+        // handler: 'execution_trigger.lambda_handler', // Descomentar para ejecución en paralelo
         role: lambdaExecutionSFRole,
         timeout: cdk.Duration.seconds(10),
         environment:{
-          "ARN_STEP_FUNCTION": stepFunction.stateMachineArn
+          "ARN_STEP_FUNCTION": stepFunction.stateMachineArn,
+          "QUEUE_URL": queue.queueUrl
         }
       });
 
-
-      lambdaExecute.addEventSource(new lambdaEventSources.SqsEventSource(queue, {
-        batchSize: 1  // Evita que se reintenten los mensajes en caso de error
-      }));
+      return lambdaExecute;
+      // lambdaExecute.addEventSource(new lambdaEventSources.SqsEventSource(queue, {
+      //   batchSize: 1  // Evita que se reintenten los mensajes en caso de error
+      // }));
   
       /* End Lambda Execute Step Function */
   
@@ -1255,7 +1278,7 @@ export class DesProcessStack extends cdk.Stack {
 
     /******************************************************/
     /******************************************************/
-    /*********** START STATE MACHINE *******************/
+    /*********** START STATE MACHINE **********************/
     /******************************************************/
     /******************************************************/
 
@@ -1369,7 +1392,14 @@ export class DesProcessStack extends cdk.Stack {
       const waitReintentar14 = new sfn.Wait(this, `Reintento cartoon numero 1${suffixDeveloper}`, {
         time: sfn.WaitTime.duration(cdk.Duration.seconds(30))
       });
-      waitReintentar14.next(applyIA1Process11);
+
+      const Fail = new sfn.Fail(this, 'Fail', {
+        error: 'WorkflowFailure',
+        cause: "Something went wrong",
+      });
+
+      //waitReintentar14.next(applyIA1Process11); //Descomentar para ciclo infinito
+      waitReintentar14.next(Fail);
       choiceIa1Process12.otherwise(waitReintentar14);
 
       const choiceIa2Process15 = new sfn.Choice(this, `¿Error subiendo imagen${suffixDeveloper}?`);
@@ -1485,4 +1515,81 @@ export class DesProcessStack extends cdk.Stack {
       });  
     }
 
+    /******************************************************/
+    /******************************************************/
+    /******************* START SNS ************************/
+    /******************************************************/
+    /******************************************************/
+
+    private createSuccessSNS(lambda: lambda.Function, suffixDeveloper: string){
+      const topic = new sns.Topic(this, `sns-topic-des-success-${suffixDeveloper}`,{
+        displayName: `Tópico SNS para ejecuciones correctas`,
+        topicName: `sns-topic-des-success-${suffixDeveloper}`
+      });
+      topic.addSubscription(new sns_subscriptions.LambdaSubscription(lambda));
+
+      return topic;
+    }
+
+    private createFailSNS(lambda: lambda.Function, suffixDeveloper: string){
+      const topic = new sns.Topic(this, `sns-topic-des-fail-${suffixDeveloper}`,{
+        displayName: `Tópico SNS para ejecuciones erroneas`,
+        topicName: `sns-topic-des-fail-${suffixDeveloper}`
+      });
+
+      //topic.addSubscription(new sns_subscriptions.LambdaSubscription(lambda));
+      topic.addSubscription(new sns_subscriptions.EmailSubscription('daquino@initiumsoft.com'));
+
+      return topic;
+    }
+
+    /******************************************************/
+    /******************************************************/
+    /*********** START ALARMS CLOUDWATCH ******************/
+    /******************************************************/
+    /******************************************************/
+
+    private createSuccessMetric(StepFunction: sfn.StateMachine, snsSuccess: sns.Topic, suffixDeveloper: string){
+      // Crea la alarma de CloudWatch
+      const alarm = new cloudwatch.Alarm(this, `StepFunctionDesSuccessAlarm${suffixDeveloper}`, {
+        metric: StepFunction.metricSucceeded(),
+        alarmName: `StepFunctionDesSuccessAlarm${suffixDeveloper}`,
+        threshold: 1, // Ejemplo: activar la alarma si hay al menos 1 ejecución fallida
+        evaluationPeriods: 1, // Evaluar durante un solo período para activar la alarma
+        comparisonOperator: cloudwatch.ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD,
+        alarmDescription: 'La Step Function ha tenido ejecuciones correctas',
+      });
+      alarm.addAlarmAction(new cloudwatchActions.SnsAction(snsSuccess));
+
+    }
+
+    private createFailMetric(StepFunction: sfn.StateMachine, snsFail: sns.Topic, suffixDeveloper: string){
+      // Crea la alarma de CloudWatch
+      const alarm = new cloudwatch.Alarm(this, `StepFunctionDesFailAlarm${suffixDeveloper}`, {
+        metric: StepFunction.metricFailed(),
+        alarmName: `StepFunctionDesFailAlarm${suffixDeveloper}`,
+        threshold: 1, // Ejemplo: activar la alarma si hay al menos 1 ejecución fallida
+        evaluationPeriods: 1, // Evaluar durante un solo período para activar la alarma
+        comparisonOperator: cloudwatch.ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD,
+        alarmDescription: 'La Step Function ha tenido ejecuciones fallidas',
+      });
+      alarm.addAlarmAction(new cloudwatchActions.SnsAction(snsFail));
+    }
+
+    /******************************************************/
+    /******************************************************/
+    /*********** START EventBridge ************************/
+    /******************************************************/
+    /******************************************************/
+    private createEventBridge(lambda: lambda.Function, suffixDeveloper: string){
+      const rule = new events.Rule(
+        this,
+        `des-EventBridge${suffixDeveloper}`, {
+        ruleName: `des-EventBridge${suffixDeveloper}`,
+        enabled: true,
+        schedule: events.Schedule.expression('rate(1 minute)'),
+        description: `Regla encargada de inicializar el proceso cada minuto`
+      });
+      rule.addTarget(new targets.LambdaFunction(lambda, {event: events.RuleTargetInput.fromObject({})}));
+    }
 }
