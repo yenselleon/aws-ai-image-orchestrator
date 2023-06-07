@@ -2,9 +2,13 @@ const AWS = require('aws-sdk');
 
 const dynamodb = new AWS.DynamoDB.DocumentClient();
 
+const athena = new AWS.Athena({ region: 'eu-west-1' });
 
-exports.handler = async (event) => {
 
+exports.handler = async () => {
+
+
+  const queryString = 'SELECT * FROM "des"."des_analytics";';
   const endpoint = process.env.ENDPOINT;
   const tableName = process.env.TABLE_STATUS;
   const tableConnections = process.env.TABLE_CONNECTIONS;
@@ -13,11 +17,14 @@ exports.handler = async (event) => {
 
   const connections = await ScanConnections(tableConnections);
 
-  console.log(connections)
+
+  const results = await executeAthenaQuery(queryString);
+
+  const groupedResults = groupByType(results);
 
   const data = {
-    'status': scanStatus,
-    'users': []
+    'users': scanStatus,
+    'analytics': groupedResults
   }
   await broadcastMessage(JSON.stringify(data), endpoint, connections);
 
@@ -28,15 +35,16 @@ async function runScan(tableName) {
 
   const params = {
     TableName: tableName,
-    FilterExpression: '#status_process_id > :status_process_min',
+    FilterExpression: '#photo_processed = :photo_processed_min',
     ExpressionAttributeNames: {
-      '#status_process_id': 'status_process_id'
+      '#photo_processed': 'photo_processed'
     },
     ExpressionAttributeValues: {
-      ':status_process_min': 0,
+      ':photo_processed_min': 1,
 
     }
   };
+
 
   const response = await dynamodb.scan(params).promise();
   const items = response.Items;
@@ -45,7 +53,6 @@ async function runScan(tableName) {
 }
 
 async function ScanConnections(tableConnections) {
-
 
   const params = {
     TableName: tableConnections
@@ -58,7 +65,7 @@ async function ScanConnections(tableConnections) {
 }
 
 async function broadcastMessage(message, endpoint, connections) {
-  const AWS = require('aws-sdk');
+
   const apigwManagementApi = new AWS.ApiGatewayManagementApi({
     apiVersion: '2018-11-29',
     endpoint: endpoint
@@ -72,3 +79,81 @@ async function broadcastMessage(message, endpoint, connections) {
   await Promise.all(promises);
 
 }
+
+
+// Función que agrupa los resultados por "type"
+function groupByType(results) {
+  const groupedData = {};
+
+  for (const result of results) {
+    const type = result.type;
+
+    if (!groupedData[type]) {
+      groupedData[type] = [];
+    }
+
+    const { type: resultType, ...data } = result;
+    groupedData[type].push(data);
+  }
+
+  const jsonResult = [];
+  for (const type in groupedData) {
+    jsonResult.push({
+      type: type,
+      data: groupedData[type]
+    });
+  }
+
+  return jsonResult;
+}
+
+// Función que ejecuta la consulta en Athena y devuelve los resultados en formato JSON
+async function executeAthenaQuery(queryString) {
+  const params = {
+    QueryString: queryString,
+    ResultConfiguration: {
+      OutputLocation: 's3://athena-results-initium-des'
+    }
+  };
+
+  try {
+    const queryExecution = await athena.startQueryExecution(params).promise();
+    const queryExecutionId = queryExecution.QueryExecutionId;
+        
+    const waitForQuery = () => athena.getQueryExecution({ QueryExecutionId: queryExecutionId }).promise()
+    .then((data) => {
+      const queryStatus = data.QueryExecution.Status.State;
+      if (queryStatus === 'SUCCEEDED') {
+        return data;
+      } else if (queryStatus === 'FAILED' || queryStatus === 'CANCELLED') {
+        throw new Error(`La consulta ha fallado o ha sido cancelada. Estado: ${queryStatus}`);
+      } else {
+        return new Promise((resolve) => setTimeout(resolve, 2000)).then(waitForQuery);
+      }
+    });
+
+  await waitForQuery();
+
+    const resultParams = {
+      QueryExecutionId: queryExecutionId
+    };
+    const queryResult = await athena.getQueryResults(resultParams).promise();
+
+    const columns = queryResult.ResultSet.ResultSetMetadata.ColumnInfo;
+    const rows = queryResult.ResultSet.Rows;
+    const result = [];
+    for (let i = 1; i < rows.length; i++) {
+      const row = rows[i];
+      const rowObject = {};
+      for (let j = 0; j < columns.length; j++) {
+        rowObject[columns[j].Name] = row.Data[j].VarCharValue;
+      }
+      result.push(rowObject);
+    }
+
+    return result;
+  } catch (error) {
+    throw new Error(`Error al ejecutar la consulta en Athena: ${error}`);
+  }
+}
+
