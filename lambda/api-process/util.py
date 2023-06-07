@@ -100,7 +100,7 @@ def send_mail(email, name, code):
                             <td style="  width: 100% ; ">
                                 <table style=" background: #FFFFFF; border-radius: 12px; padding: 24px ; text-align:center; margin: auto; ">
                                     <tr>
-                                        <td><img src="https://www.initiumsoft.com/wp-content/uploads/2023/03/initium-logo-normal.svg" alt="imagen corporativa" /></td>
+                                        <td><img src="https://des-images-public-initium.s3.eu-west-1.amazonaws.com/initium-logo.png" alt="imagen corporativa" /></td>
                                     </tr>
                                     <tr>
                                          <td style=" color: #727272; margin-bottom:5px; font-size:24px; font-weight: 700;">Código de verificación</td>
