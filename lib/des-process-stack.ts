@@ -977,19 +977,57 @@ export class DesProcessStack extends cdk.Stack {
         ]
       });
 
+      const athena_read_and_write_s3_policy = new iam.PolicyStatement({
+        effect: iam.Effect.ALLOW,
+        actions:[
+          "s3:*"
+        ],
+        resources:[
+          "arn:aws:s3:::aws-athena-query-results-*",
+          "arn:aws:s3:::athena-results-initium-des/*",
+          "arn:aws:s3:::athena-results-initium-des",
+          "arn:aws:s3:::des-data-initium/data_des/*",
+          "arn:aws:s3:::des-data-initium"
+        ]
+      })
+
+      const execute_athena_querys_policy = new iam.PolicyStatement({
+        effect: iam.Effect.ALLOW,
+        actions:[
+          "athena:*"
+        ],
+        resources:["*"]
+      })
+
+      const glue_policy = new iam.PolicyStatement({
+        effect: iam.Effect.ALLOW,
+        actions:[
+          "glue:*"
+        ],
+        resources:["*"]
+      })
+
+
      lambdaGetStatusRol.addToPolicy(dynamo_put_item_policy);
      lambdaGetStatusRol.addToPolicy(cloudwatch);
+     lambdaGetStatusRol.addToPolicy(athena_read_and_write_s3_policy);
+     lambdaGetStatusRol.addToPolicy(execute_athena_querys_policy);
+     lambdaGetStatusRol.addToPolicy(glue_policy);
+
 
       return  new lambda.Function(this, `getStatusLambda${suffixDeveloper}`, {
         functionName: `getStatusLambda${suffixDeveloper}`,
         runtime: lambda.Runtime.NODEJS_14_X, 
         code: lambda.Code.fromAsset('lambda/web-socket/default'),
         handler: 'getStatusLambda.handler',
+        timeout: cdk.Duration.seconds(30),
         role: lambdaGetStatusRol,
         environment:{
           "ENDPOINT": `https://${websocketApi.ref}.execute-api.${cdk.Aws.REGION}.amazonaws.com/dev`,
           "TABLE_STATUS": tableStatus.tableName,
-          "TABLE_CONNECTIONS": tableConnections.tableName
+          "TABLE_CONNECTIONS": tableConnections.tableName,
+          "GLUE_DATABASE": "des",
+          "GLUE_TABLE": `data_des${suffixDeveloper.replace('-','_')}`
         }
       });     
     }

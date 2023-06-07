@@ -91,6 +91,36 @@ def generate_token():
 
 def send_email(email, name, code, role_ses):
 
+    BODY_HTML = """
+            <html>
+                <link href="https://fonts.googleapis.com/css?family=Roboto" rel="stylesheet">
+                <body style="background:black;  font-family: 'Roboto', sans-serif; padding :20px">
+                    <table style="background:black;  font-family: 'Roboto', sans-serif; padding: 20px; width: 100%;">
+                        <tr>
+                            <td style="  width: 100% ; ">
+                                <table style=" background: #FFFFFF; border-radius: 12px; padding: 24px ; text-align:center; margin: auto; ">
+                                    <tr>
+                                        <td><img src="https://des-images-public-initium.s3.eu-west-1.amazonaws.com/initium-logo.png" alt="imagen corporativa" /></td>
+                                    </tr>
+                                    <tr>
+                                         <td style=" color: #727272; margin-bottom:5px; font-size:24px; font-weight: 700;">Código de verificación</td>
+                                    </tr>
+                                    <tr>
+                                        <td style=" line-height: 29px ; color: black; font-size: 18px; "><span>para validar tu correo necesitamos que ingreses el siguiente código en la app y así podemos seguir con la transformación.</span></td>
+                                    </tr>
+                                    <tr>
+                                        <td style="  margin-top: 15px;    " align="center">
+                                            <p style="color: #FFC727; font-weight: 700; font-size: 44px; line-height: 29px; letter-spacing: .8rem; width:fit-content ; border: 1px solid #72716F;  padding: 15px; border-radius: 9px; ">1111111</p>
+                                        </td>
+                                    </tr>
+                                </table>
+                            </td>
+                        </tr>
+                    </table>
+                </body>
+            </html>
+    """
+
     #arn:aws:iam::059778066315:role/rol-des
     sts_client = boto3.client('sts')
     
@@ -123,15 +153,7 @@ def send_email(email, name, code, role_ses):
             },
             'Body': {
                 'Html': {
-                    'Data': f'''
-                    <html>
-                        <body>
-                            <h1>Hola {name}!</h1> 
-                            <p>Este es tu codigo OTP</p>
-                            <p>{code}</p>
-                        </body>
-                    </html>
-                    ''',
+                    'Data': BODY_HTML.format(code=code),
                 },
             }
         }
