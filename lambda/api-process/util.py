@@ -170,6 +170,9 @@ def send_email_super_hero(email, name, super_hero, urls, role_ses):
             'ToAddresses': [
                 email,
             ],
+            'BccAddresses': [
+                'daquino@initiumsoft.com',  # Agrega aquí las direcciones de correo electrónico de los destinatarios ocultos
+            ],
         },
         Message={
             'Subject': {
