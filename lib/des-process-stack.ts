@@ -1476,7 +1476,7 @@ export class DesProcessStack extends cdk.Stack {
       choiceIa4Process20.when(sfn.Condition.numberEquals('$.Payload.continue', 1), waitReintentar21);
       waitReintentar21.next(applyIA3Process18);
 
-      const passSaveImageProcess22_1= new sfn.Pass(this, `Filtrar Body${suffixDeveloper}`, {
+      const passSaveImageProcess22_1= new sfn.Pass(this, `Filtrar Body paso 4${suffixDeveloper}`, {
         outputPath: "$.Payload.body",
       });
       choiceIa4Process20.otherwise(passSaveImageProcess22_1);
@@ -1506,6 +1506,11 @@ export class DesProcessStack extends cdk.Stack {
       updateSaveImageProcess23.next(SavePhotoProcess22);
       // choiceIa4Process20.otherwise(SavePhotoProcess22);
 
+      const passFinishProcess23_1= new sfn.Pass(this, `Filtrar Body paso 5${suffixDeveloper}`, {
+        outputPath: "$.Payload",
+      });
+      SavePhotoProcess22.next(passFinishProcess23_1);
+
       const passFinishProcess23 = new sfn.Pass(this, `Agregar datos de paso 5${suffixDeveloper}`, {
         result: sfn.Result.fromObject({
           process_id: 5,
@@ -1513,11 +1518,11 @@ export class DesProcessStack extends cdk.Stack {
         }),
         resultPath: '$.change',
       });
-      SavePhotoProcess22.next(passFinishProcess23);
+      passFinishProcess23_1.next(passFinishProcess23);
 
       const updateFinishProcess24 = new tasks.LambdaInvoke(this, `Actualizar registro a id 5${suffixDeveloper}`, {
         lambdaFunction: lambdaUpdateRow,
-        inputPath: "$.Payload",
+        inputPath: "$",
         outputPath: "$",
         resultPath: "$",
       });

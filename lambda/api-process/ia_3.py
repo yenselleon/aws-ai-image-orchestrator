@@ -56,7 +56,7 @@ def lambda_handler(event, context):
         "numOfImages": 2,
         "originalImage": f"https://zmo-image.oss-accelerate.aliyuncs.com/frontend-upload/dalle/{creation_date}/{rowid}",
         "resolution": "640x640",
-        "subject": prompt.replace('#gender#', gender),
+        "subject": prompt.replace('#gender#', gender).replace('#minAge#', str(minAge)).replace('#maxAge#', str(maxAge)),
         "type": "canny"
     }
 
