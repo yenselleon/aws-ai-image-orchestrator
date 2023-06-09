@@ -188,12 +188,14 @@ def send_email_super_hero(email, name, super_hero, urls, role_ses):
     for url in urls:
         img_url += f''' <tr>
                         <td>
+                            <a href={url} download>
                             <img
                             src="{url}"
                             alt="{super_hero}"
                             width="640px"
                             height="640px"
                             />
+                            </a>
                         </td>
                         </tr>'''
 
