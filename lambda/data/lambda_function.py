@@ -88,14 +88,13 @@ def lambda_handler(event, context):
                 row["phone"] = event["phone"]
                 row["sector"] = event["sector"]
                 row["community"] = event["community"]
-                row["creation_date"] = event["creation_date"]
+                row["creation_date"] = event["creation_date"].split(" ")[0]
                 row["data"] = res
 
                 glue_table_schema={
                     "age": "int",
                     "emotion": "string", 
                     "gender": "string",
-                    "rowid": "string",
                     "name": "string",
                     "email": "string",
                     "phone": "string",
@@ -105,7 +104,7 @@ def lambda_handler(event, context):
                     "prefix": "string",
                     "data": "json"
                 }
-                glue_table_partition_keys={'creation_date': 'string'}
+                glue_table_partition_keys={"creation_date": "string", "rowid": "string"}
 
                 df = pd.DataFrame(data=[row])
                 
@@ -115,10 +114,11 @@ def lambda_handler(event, context):
                 wr.s3.to_parquet(
                     df=df,
                     path=f"s3://{environ.get('DESTINATION_BUCKET')}/{environ.get('DESTINATION_PREFIX')}/",
-                    partition_cols=['creation_date'],
+                    partition_cols=['creation_date', 'rowid'],
                     dataset=True,
                     database=environ.get('GLUE_DATABASE'),
                     table=environ.get('GLUE_TABLE'),
+                    mode='overwrite_partitions',
                     schema_evolution=True
                 )
 

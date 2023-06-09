@@ -45,6 +45,7 @@ export const handler = async(event) => {
             status_process_description: event.status_process_description,
             status_process_id: event.status_process_id,
             superHeroName: event.superHeroName,
+            prefix_original: event.prefix_original,
             prefix_superhero_1: event.prefix_superhero_1,
             prefix_superhero_2: event.prefix_superhero_2,
             gender: event.gender,

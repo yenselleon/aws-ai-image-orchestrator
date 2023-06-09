@@ -14,6 +14,12 @@ exports.handler = async () => {
   const tableConnections = process.env.TABLE_CONNECTIONS;
 
   const scanStatus = await runScan(tableName);
+  
+  const queueRows = scanStatus.filter(object => object.status_process_id <= 4);
+  
+  const finishRows = scanStatus.filter(object => object.status_process_id === 5).sort( (a,b) => new Date(b.creation_date) - new Date(a.creation_date) ).slice(0, 15);
+  
+  const users = queueRows.concat(finishRows);
 
   const connections = await ScanConnections(tableConnections);
 
@@ -23,9 +29,11 @@ exports.handler = async () => {
   const groupedResults = groupByType(results);
 
   const data = {
-    'users': scanStatus,
+    'users': users,
     'analytics': groupedResults
   }
+  
+  //console.log(data);
   await broadcastMessage(JSON.stringify(data), endpoint, connections);
 
   return { statusCode: 200 };

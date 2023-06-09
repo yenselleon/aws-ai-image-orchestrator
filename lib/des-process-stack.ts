@@ -61,7 +61,7 @@ export class DesProcessStack extends cdk.Stack {
       const lambdaRegistry = this.createLambdaRegistry(dynamoTable, cloudwatch_create_log_groups, arn_role_ses, suffixDeveloper);
       const lambdaVerifyToken = this.createLambdaVerifyToken(dynamoTable, cloudwatch_create_log_groups, suffixDeveloper);
       const lambdaUpdateRow = this.createLambdaUpdateRow(dynamoTable, cloudwatch_create_log_groups, suffixDeveloper);
-      const lambdaSendTask = this.createLambdaSendTask(queue, dynamoTable, cloudwatch_create_log_groups, suffixDeveloper);
+      const lambdaSendTask = this.createLambdaSendTask(props, queue, dynamoTable, cloudwatch_create_log_groups, suffixDeveloper);
       const auth = this.createLambdaApiAuthorizer(suffixDeveloper);
       const lambdaProcessRekognition = this.createLambdaRekognitionProcess(props, cloudwatch_create_log_groups, suffixDeveloper);
       const lambdaProcessData = this.createLambdaDataProcess(props, cloudwatch_create_log_groups, suffixDeveloper);
@@ -71,36 +71,9 @@ export class DesProcessStack extends cdk.Stack {
       const LambdaIA4 = this.createLambdaIA4(cloudwatch_create_log_groups, suffixDeveloper);
       const LambdaSavePhoto = this.createLambdaSavePhoto(props, cloudwatch_create_log_groups, arn_role_ses, suffixDeveloper);
       const LambdaErrorPhoto = this.createLambdaErrorPhoto(dynamoTable, cloudwatch_create_log_groups, arn_role_ses, suffixDeveloper)
-
-      const lambdaConnectionsWs = this.createLambdaForConnectionWS(connectionsTable, cloudwatch_create_log_groups, suffixDeveloper);
-      const lambdaDeleteConnections = this.createLambdaForDeleteconnections(connectionsTable, cloudwatch_create_log_groups, suffixDeveloper)
-      
-      
       
       
       /** End Lambda Functions */
-      
-      /** Start Step Function */
-      const stateMachine = this.stateMachineDes(suffixDeveloper, lambdaProcessRekognition, lambdaProcessData, lambdaUpdateRow, LambdaIA1, LambdaIA2, LambdaIA3, LambdaIA4, LambdaSavePhoto, LambdaErrorPhoto);
-      /** End Step Function */
-      
-      /** Start Lambda with SQS Trigger */
-      const LambdaExecutionSF = this.createLambdaExecutionSF(stateMachine, queue, cloudwatch_create_log_groups, suffixDeveloper);
-      /** End Lambda with SQS Trigger */
-
-      /** Star SNS */
-      //const snsSuccess = this.createSuccessSNS(LambdaExecutionSF, suffixDeveloper);
-      const snsFail = this.createFailSNS(LambdaExecutionSF, suffixDeveloper);
-      /** End SNS */
-
-      /** Star CloudWatch Alarms */
-      //this.createSuccessMetric(stateMachine, snsSuccess, suffixDeveloper);
-      this.createFailMetric(stateMachine, snsFail, suffixDeveloper);
-      /** End CloudWatch Alarms */
-
-      /** Star EventBridge */
-      this.createEventBridge(LambdaExecutionSF, suffixDeveloper);
-      /** End EventBridge */
       
       /** Start Apigateway Rest */
       
@@ -121,6 +94,8 @@ export class DesProcessStack extends cdk.Stack {
       const WebSocketApi = this.createWebSocketApi(suffixDeveloper);
       
       const LambdaForStatus =  this.createLambdaForGetStatus (connectionsTable, dynamoTable, cloudwatch_create_log_groups, suffixDeveloper,WebSocketApi);
+      const lambdaConnectionsWs = this.createLambdaForConnectionWS(connectionsTable, cloudwatch_create_log_groups, LambdaForStatus, suffixDeveloper);
+      const lambdaDeleteConnections = this.createLambdaForDeleteconnections(connectionsTable, cloudwatch_create_log_groups, suffixDeveloper)
 
       const roleToinvokeLambdaWs = this.createPermissonToInvokeLambda(LambdaForStatus, lambdaConnectionsWs, lambdaDeleteConnections, suffixDeveloper);
 
@@ -153,10 +128,34 @@ export class DesProcessStack extends cdk.Stack {
       // cdk.Tags.of(this).add("Project", "Digital Enterprise Show 2023");
       // cdk.Tags.of(this).add("suffixDeveloper", suffixDeveloper);
 
+      /** Start Step Function */
+      const stateMachine = this.stateMachineDes(suffixDeveloper, lambdaProcessRekognition, lambdaProcessData, lambdaUpdateRow, LambdaIA1, LambdaIA2, LambdaIA3, LambdaIA4, LambdaSavePhoto, LambdaErrorPhoto, LambdaForStatus);
+      /** End Step Function */
+      
+      /** Start Lambda with SQS Trigger */
+      const LambdaExecutionSF = this.createLambdaExecutionSF(stateMachine, queue, cloudwatch_create_log_groups, suffixDeveloper);
+      /** End Lambda with SQS Trigger */
+
+      /** Star SNS */
+      //const snsSuccess = this.createSuccessSNS(LambdaExecutionSF, suffixDeveloper);
+      const snsFail = this.createFailSNS(LambdaExecutionSF, suffixDeveloper);
+      /** End SNS */
+
+      /** Star CloudWatch Alarms */
+      //this.createSuccessMetric(stateMachine, snsSuccess, suffixDeveloper);
+      this.createFailMetric(stateMachine, snsFail, suffixDeveloper);
+      /** End CloudWatch Alarms */
+
       LambdaForStatus.addEventSource(new lambdaEventSources.DynamoEventSource(dynamoTable, {
         startingPosition: lambda.StartingPosition.TRIM_HORIZON,
         batchSize: 1,
       }));
+
+      /** Star EventBridge */
+      this.createEventBridgeSf(LambdaExecutionSF, suffixDeveloper);
+      this.createEventBridgeSocket(LambdaForStatus, suffixDeveloper);
+      /** End EventBridge */
+
     }
 
 
@@ -589,7 +588,7 @@ export class DesProcessStack extends cdk.Stack {
 
     }
 
-    private createLambdaSendTask(queue: sqs.Queue, table: dynamodb.Table, cloudwatch: iam.PolicyStatement, suffixDeveloper: string){
+    private createLambdaSendTask(props: DesProcessStackProps, queue: sqs.Queue, table: dynamodb.Table, cloudwatch: iam.PolicyStatement, suffixDeveloper: string){
 
       const lambdaSendTaskRole = new iam.Role(this, `lambda-role-send-task-des-handler${suffixDeveloper}`, {
         assumedBy: new iam.ServicePrincipal('lambda.amazonaws.com'),
@@ -626,10 +625,24 @@ export class DesProcessStack extends cdk.Stack {
         effect: iam.Effect.ALLOW,
         resources: ['*'],
       });
+
+      const s3_inline_policy_data_put = new iam.PolicyStatement({
+        effect: iam.Effect.ALLOW,
+        actions: [
+            "s3:*"
+        ],
+        resources: [
+          `arn:aws:s3:::${props.bucketImagesName}`,
+          `arn:aws:s3:::${props.bucketImagesName}/*`,
+          `arn:aws:s3:::${props.bucketImagesPublicName}`,
+          `arn:aws:s3:::${props.bucketImagesPublicName}/*`
+        ]
+      });
   
       lambdaSendTaskRole.addToPolicy(dynamo_put_item_policy);
       lambdaSendTaskRole.addToPolicy(sqs_put_item_policy);
       lambdaSendTaskRole.addToPolicy(ssmPermission);
+      lambdaSendTaskRole.addToPolicy(s3_inline_policy_data_put);
       lambdaSendTaskRole.addToPolicy(cloudwatch);
   
   
@@ -682,7 +695,7 @@ export class DesProcessStack extends cdk.Stack {
       
     }
 
-    private  createLambdaForConnectionWS(table: dynamodb.Table, cloudwatch: iam.PolicyStatement, suffixDeveloper: string) {
+    private  createLambdaForConnectionWS(table: dynamodb.Table, cloudwatch: iam.PolicyStatement, LambdaForStatus: lambda.Function , suffixDeveloper: string) {
 
       const lambdaConnectionsWsRole = new iam.Role(this, `lambda-role-ws-connections-des-handler${suffixDeveloper}`, {
         assumedBy: new iam.ServicePrincipal('lambda.amazonaws.com'),
@@ -701,7 +714,18 @@ export class DesProcessStack extends cdk.Stack {
         ]
       });
 
+      const lambda_policy = new iam.PolicyStatement({
+        effect: iam.Effect.ALLOW,
+        actions:[
+          'lambda:*'
+        ],
+        resources:[
+            `${LambdaForStatus.functionArn}`
+        ]
+      });
+
       lambdaConnectionsWsRole.addToPolicy(dynamo_put_item_policy);
+      lambdaConnectionsWsRole.addToPolicy(lambda_policy);
       lambdaConnectionsWsRole.addToPolicy(cloudwatch);
 
       return new lambda.Function(this, `ConnectionsWsLambda${suffixDeveloper}`, {
@@ -712,6 +736,7 @@ export class DesProcessStack extends cdk.Stack {
         role: lambdaConnectionsWsRole,
         environment:{
           "TABLE_NAME": table.tableName,
+          "ARN_LAMBDA": LambdaForStatus.functionArn
         },
         logRetention: cdk.aws_logs.RetentionDays.ONE_WEEK
       });
@@ -1318,7 +1343,7 @@ export class DesProcessStack extends cdk.Stack {
     /******************************************************/
     /******************************************************/
 
-    private stateMachineDes(suffixDeveloper: string, lambdaProcessRekognition: lambda.Function, lambdaProcessData: lambda.Function, lambdaUpdateRow: lambda.Function, LambdaIA1: lambda.Function, LambdaIA2: lambda.Function, LambdaIA3: lambda.Function, LambdaIA4: lambda.Function, LambdaSavePhoto: lambda.Function, LambdaErrorPhoto: lambda.Function) {
+    private stateMachineDes(suffixDeveloper: string, lambdaProcessRekognition: lambda.Function, lambdaProcessData: lambda.Function, lambdaUpdateRow: lambda.Function, LambdaIA1: lambda.Function, LambdaIA2: lambda.Function, LambdaIA3: lambda.Function, LambdaIA4: lambda.Function, LambdaSavePhoto: lambda.Function, LambdaErrorPhoto: lambda.Function, LambdaForStatus: lambda.Function) {
       const stateMachineRole = new iam.Role(this, `state-machine-role-des-handler${suffixDeveloper}`, {
           assumedBy: new iam.ServicePrincipal('states.amazonaws.com'),
           roleName: `statemachine-role-des-handler${suffixDeveloper}`,
@@ -1353,7 +1378,7 @@ export class DesProcessStack extends cdk.Stack {
 
       
       const waitRekognitionProcess4 = new sfn.Wait(this, `Espera Rekognition${suffixDeveloper}`, {
-        time: sfn.WaitTime.duration(cdk.Duration.seconds(20))
+        time: sfn.WaitTime.duration(cdk.Duration.seconds(5))
       });
       
       choiceRekognitionProcess4.when(sfn.Condition.numberGreaterThan('$.persons_number', 0), waitRekognitionProcess4);
@@ -1389,7 +1414,7 @@ export class DesProcessStack extends cdk.Stack {
       });
   
       const waitConvertImage8 = new sfn.Wait(this, `Espera datos${suffixDeveloper}`, {
-        time: sfn.WaitTime.duration(cdk.Duration.seconds(20))
+        time: sfn.WaitTime.duration(cdk.Duration.seconds(5))
       });
 
       const passImageIaProcess9= new sfn.Pass(this, `Agregar datos de paso 3${suffixDeveloper}`, {
@@ -1426,7 +1451,7 @@ export class DesProcessStack extends cdk.Stack {
       
 
       const waitReintentar14 = new sfn.Wait(this, `Reintento cartoon numero 1${suffixDeveloper}`, {
-        time: sfn.WaitTime.duration(cdk.Duration.seconds(30))
+        time: sfn.WaitTime.duration(cdk.Duration.seconds(5))
       });
 
       const Fail = new sfn.Fail(this, 'Fail', {
@@ -1434,8 +1459,8 @@ export class DesProcessStack extends cdk.Stack {
         cause: "Something went wrong",
       });
 
-      //waitReintentar14.next(applyIA1Process11); //Descomentar para ciclo infinito
-      waitReintentar14.next(Fail);
+      waitReintentar14.next(applyIA1Process11); //Descomentar para ciclo infinito
+      //waitReintentar14.next(Fail);
       choiceIa1Process12.otherwise(waitReintentar14);
 
       const choiceIa2Process15 = new sfn.Choice(this, `¿Error subiendo imagen${suffixDeveloper}?`);
@@ -1471,7 +1496,7 @@ export class DesProcessStack extends cdk.Stack {
       
 
       const waitReintentar21 = new sfn.Wait(this, `Espera imagen${suffixDeveloper}`, {
-        time: sfn.WaitTime.duration(cdk.Duration.seconds(10))
+        time: sfn.WaitTime.duration(cdk.Duration.seconds(5))
       });
       choiceIa4Process20.when(sfn.Condition.numberEquals('$.Payload.continue', 1), waitReintentar21);
       waitReintentar21.next(applyIA3Process18);
@@ -1527,6 +1552,15 @@ export class DesProcessStack extends cdk.Stack {
         resultPath: "$",
       });
       passFinishProcess23.next(updateFinishProcess24);
+
+      const executeSocket = new tasks.LambdaInvoke(this, `Ejecutar Socket${suffixDeveloper}`, {
+        lambdaFunction: LambdaForStatus,
+        inputPath: "$",
+        outputPath: "$",
+        resultPath: "$",
+      });
+      updateFinishProcess24.next(executeSocket);
+      //LambdaForStatus
 
       waitRekognitionProcess4
       .next(passAnalyticsProcess5)
@@ -1625,15 +1659,29 @@ export class DesProcessStack extends cdk.Stack {
     /*********** START EventBridge ************************/
     /******************************************************/
     /******************************************************/
-    private createEventBridge(lambda: lambda.Function, suffixDeveloper: string){
+    private createEventBridgeSf(lambda: lambda.Function, suffixDeveloper: string){
       const rule = new events.Rule(
         this,
-        `des-EventBridge${suffixDeveloper}`, {
-        ruleName: `des-EventBridge${suffixDeveloper}`,
+        `des-EventBridgeSf${suffixDeveloper}`, {
+        ruleName: `des-EventBridgeSf${suffixDeveloper}`,
         enabled: true,
-        schedule: events.Schedule.expression('rate(1 minute)'),
+        schedule: events.Schedule.cron({minute: '*'}),
         description: `Regla encargada de inicializar el proceso cada minuto`
       });
       rule.addTarget(new targets.LambdaFunction(lambda, {event: events.RuleTargetInput.fromObject({})}));
+    }
+
+    private createEventBridgeSocket(lambda: lambda.Function, suffixDeveloper: string){
+
+      const rule = new events.Rule(
+        this,
+        `des-EventBridgeSocket${suffixDeveloper}`, {
+        ruleName: `des-EventBridgeSocket${suffixDeveloper}`,
+        enabled: true,
+        schedule: events.Schedule.cron({minute: '*/5'}),
+        description: `Regla encargada de inicializar el proceso cada minuto`
+      });
+      rule.addTarget(new targets.LambdaFunction(lambda, {event: events.RuleTargetInput.fromObject({})}));
+
     }
 }

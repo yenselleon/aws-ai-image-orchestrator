@@ -5,6 +5,8 @@ import uuid
 import json
 import random
 REGION_NAME = 'eu-west-1'
+remitente = 'des-superheroe@initiumsoft.com'
+cco = ['info@initiumsoft.com']
 
 def validation_nulls(dictionary, keys_validation_list):
     """
@@ -141,7 +143,7 @@ def send_email(email, name, code, role_ses):
     ses_client = session.client('ses', region_name='us-west-2')
 
     response = ses_client.send_email(
-        Source='emailsender@initiumsoft.com',
+        Source=remitente,
         Destination={
             'ToAddresses': [
                 email,
@@ -149,7 +151,7 @@ def send_email(email, name, code, role_ses):
         },
         Message={
             'Subject': {
-                'Data': 'Código de aplicación Cartoon',
+                'Data': 'Aquí tu código para la transformación',
             },
             'Body': {
                 'Html': {
@@ -196,14 +198,12 @@ def send_email_super_hero(email, name, super_hero, urls, role_ses):
                         </tr>'''
 
     response = ses_client.send_email(
-        Source='emailsender@initiumsoft.com',
+        Source=remitente,
         Destination={
             'ToAddresses': [
                 email,
             ],
-            'BccAddresses': [
-                'info@initiumsoft.com',  # Agrega aquí las direcciones de correo electrónico de los destinatarios ocultos
-            ],
+            'BccAddresses': cco,
         },
         Message={
             'Subject': {
@@ -285,7 +285,7 @@ def send_email_no_people(email, name, rowid, code, role_ses):
     ses_client = session.client('ses', region_name='us-west-2')
 
     response = ses_client.send_email(
-        Source='emailsender@initiumsoft.com',
+        Source=remitente,
         Destination={
             'ToAddresses': [
                 email,
@@ -357,7 +357,7 @@ def upload_img(bucket_name, object_key, file):
             print('Ocurrió un error al descargar el archivo:', e)
         
 def create_presigned_url(bucket_name, object_name, expiration=600000):
-    """Generate a presigned URL to share an S3 object
+    """Generate a presigned URL to share an S3 object         
 
     :param bucket_name: string
     :param object_name: string
@@ -371,7 +371,7 @@ def create_presigned_url(bucket_name, object_name, expiration=600000):
         response = s3_client.generate_presigned_url('get_object',
                                                     Params={'Bucket': bucket_name,
                                                             'Key': object_name},
-                                                    ExpiresIn=expiration)
+                                                    ExpiresIn=604800)
     except ClientError as e:
         print(e)
         return None

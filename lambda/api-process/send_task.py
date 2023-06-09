@@ -1,7 +1,8 @@
-from util import validation_nulls, put_sqs, clean_dictionary, put_dynamo, get_row_dynamo
+from util import validation_nulls, put_sqs, clean_dictionary, put_dynamo, get_row_dynamo, create_presigned_url
 import json
 import base64
 import os
+from datetime import datetime,timedelta
 table_dynamo = os.environ['TABLE_NAME']
 sqs_url = os.environ['QUEUE_URL']
 keys_validation_list = [
@@ -72,6 +73,8 @@ def lambda_handler(event, context):
 
                 else:
 
+                    nowUTC  = datetime.utcnow()
+                    nowSpain = nowUTC+timedelta(hours=1)
                     body["rowid"] = uuid
                     body["photo_processed"] = 1
                     body["name"] = json_data["name"]
@@ -83,8 +86,9 @@ def lambda_handler(event, context):
                     body["token"] = json_data["token"]
                     body["status_process_id"] = int(json_data["status_process_id"])
                     body["status_process_description"] = json_data["status_process_description"]
-                    body["creation_date"] = json_data["creation_date"]
+                    body["creation_date"] = nowSpain.strftime('%Y-%m-%d %H:%M:%S.%f')
                     body["bucket"] = 'des-images-initium'
+                    body["prefix_original"] = create_presigned_url(bucket_name='des-images-initium', object_name=body["prefix"])
                     body["prefix_superhero_1"] = ""
                     body["prefix_superhero_2"] = ""
                     body["gender"] = ""
