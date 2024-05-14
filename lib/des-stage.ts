@@ -13,9 +13,9 @@ export class DesStage extends Stage {
 	constructor(scope: Construct, id: string, props: DesStageProps) {
 		super(scope, id, props);
 
-    const bucketImagesName = `des-images-initium`;
-    const bucketImagesPublicName = `des-images-public-initium`;
-    const bucketDataName = `des-data-initium`;
+    const bucketImagesName = `des-images-initium-gojeda`;
+    const bucketImagesPublicName = `des-images-public-initium-gojeda`;
+    const bucketDataName = `des-data-initium-gojeda`;
 
     const { branch = "develop" } = props
 
@@ -23,7 +23,7 @@ export class DesStage extends Stage {
 
     const isDevBranch = branch.includes("develop")
 
-    new BucketStack(this, `BucketStack`, { tags: { ...commonTags, stack: "BucketStack" }, bucketImagesName, bucketImagesPublicName, bucketDataName}, '-gojeda');
+    new BucketStack(this, `BucketStack`, { tags: { ...commonTags, stack: "BucketStack" }, bucketImagesName, bucketImagesPublicName, bucketDataName});
     
     // new DesProcessStack(this, 'DesProcessStack',{
     //   bucketImagesName:bucketImagesName,
