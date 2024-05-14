@@ -671,7 +671,7 @@ export class DesProcessStack extends cdk.Stack {
       })
   
       const lambdaAuthorizerFunction = new lambda.Function(this, `api-lambda-authorizer-des${suffixDeveloper}`, {
-        runtime: lambda.Runtime.NODEJS_14_X,
+        runtime: lambda.Runtime.NODEJS_18_X,
         memorySize: 128,
         timeout: cdk.Duration.seconds(5),
         handler: 'app.handler',
@@ -730,7 +730,7 @@ export class DesProcessStack extends cdk.Stack {
 
       return new lambda.Function(this, `ConnectionsWsLambda${suffixDeveloper}`, {
         functionName: `ConnectionsWsLambda${suffixDeveloper}`,
-        runtime: lambda.Runtime.NODEJS_14_X, 
+        runtime: lambda.Runtime.NODEJS_18_X, 
         code: lambda.Code.fromAsset('lambda/web-socket/connected'),
         handler: 'wsConnections.handler',
         role: lambdaConnectionsWsRole,
@@ -767,7 +767,7 @@ export class DesProcessStack extends cdk.Stack {
 
       return new lambda.Function(this, `DisconnectionsWsLambda${suffixDeveloper}`, {
         functionName: `DisconnectionsWsLambda${suffixDeveloper}`,
-        runtime: lambda.Runtime.NODEJS_14_X, 
+        runtime: lambda.Runtime.NODEJS_18_X, 
         code: lambda.Code.fromAsset('lambda/web-socket/disconnected'),
         handler: 'disconnectedLambda.handler',
         role: lambdaDisconnectionsWsRole,
@@ -1040,7 +1040,7 @@ export class DesProcessStack extends cdk.Stack {
 
       return  new lambda.Function(this, `getStatusLambda${suffixDeveloper}`, {
         functionName: `getStatusLambda${suffixDeveloper}`,
-        runtime: lambda.Runtime.NODEJS_14_X, 
+        runtime: lambda.Runtime.NODEJS_18_X, 
         code: lambda.Code.fromAsset('lambda/web-socket/default'),
         handler: 'getStatusLambda.handler',
         timeout: cdk.Duration.seconds(30),

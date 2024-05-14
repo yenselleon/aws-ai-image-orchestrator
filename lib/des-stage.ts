@@ -25,11 +25,11 @@ export class DesStage extends Stage {
 
     new BucketStack(this, `BucketStack`, { tags: { ...commonTags, stack: "BucketStack" }, bucketImagesName, bucketImagesPublicName, bucketDataName});
     
-    new DesProcessStack(this, 'DesProcessStack',{
-      bucketImagesName:bucketImagesName,
-      bucketImagesPublicName: bucketImagesPublicName,
-      bucketDataName:bucketDataName
-    });
+    // new DesProcessStack(this, 'DesProcessStack',{
+    //   bucketImagesName:bucketImagesName,
+    //   bucketImagesPublicName: bucketImagesPublicName,
+    //   bucketDataName:bucketDataName
+    // });
 
     new DesProcessStack(this, 'DesProcessStackGojeda',{
       bucketImagesName:bucketImagesName,
@@ -37,11 +37,11 @@ export class DesStage extends Stage {
       bucketDataName:bucketDataName
     }, '-gojeda');
 
-    new DesProcessStack(this, 'DesProcessStackDaquino',{
-      bucketImagesName:bucketImagesName,
-      bucketImagesPublicName: bucketImagesPublicName,
-      bucketDataName:bucketDataName
-    }, '-daquino');
+    // new DesProcessStack(this, 'DesProcessStackDaquino',{
+    //   bucketImagesName:bucketImagesName,
+    //   bucketImagesPublicName: bucketImagesPublicName,
+    //   bucketDataName:bucketDataName
+    // }, '-daquino');
 
   }
 }
