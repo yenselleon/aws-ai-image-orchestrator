@@ -23,7 +23,7 @@ export class DesStage extends Stage {
 
     const isDevBranch = branch.includes("develop")
 
-    new BucketStack(this, `BucketStack`, { tags: { ...commonTags, stack: "BucketStack" }, bucketImagesName, bucketImagesPublicName, bucketDataName});
+    new BucketStack(this, `BucketStack`, { tags: { ...commonTags, stack: "BucketStack" }, bucketImagesName, bucketImagesPublicName, bucketDataName}, '-gojeda');
     
     // new DesProcessStack(this, 'DesProcessStack',{
     //   bucketImagesName:bucketImagesName,
