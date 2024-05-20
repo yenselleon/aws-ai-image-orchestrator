@@ -81,8 +81,8 @@ export class DesProcessStack extends cdk.Stack {
       const s3Integration = this.createS3Integration(props.bucketImagesName, suffixDeveloper);
       this.addS3Endpoint(apiGatewayPhotos, s3Integration, auth);
       
-      this.addMethodApiLambda(apiGatewayPhotos, 'registry', 'POST', lambdaRegistry, auth, suffixDeveloper);
-      this.addMethodApiLambda(apiGatewayPhotos, 'verify', 'POST', lambdaVerifyToken, auth, suffixDeveloper);
+      // this.addMethodApiLambda(apiGatewayPhotos, 'registry', 'POST', lambdaRegistry, auth, suffixDeveloper);
+      // this.addMethodApiLambda(apiGatewayPhotos, 'verify', 'POST', lambdaVerifyToken, auth, suffixDeveloper);
       this.addMethodApiLambda(apiGatewayPhotos, 'send', 'POST', lambdaSendTask, auth, suffixDeveloper);
       
       /** End Apigateway Rest */
@@ -170,7 +170,7 @@ export class DesProcessStack extends cdk.Stack {
       return new apigateway.RestApi(this, `des-api-project${suffixDeveloper}`, {
         restApiName: `Api proyecto DES ${suffixDeveloper}`,
         binaryMediaTypes:["image/*"],
-        endpointTypes: [apigateway.EndpointType.REGIONAL]
+        // endpointTypes: [apigateway.EndpointType.REGIONAL]
       });
     }
   
@@ -240,7 +240,8 @@ export class DesProcessStack extends cdk.Stack {
         requestTemplates: {
           "application/json": "{ \"statusCode\": 200 }"
         }
-      }), {
+      }), 
+      {
         methodResponses: [{
           statusCode: '200',
           responseParameters: {
@@ -249,17 +250,18 @@ export class DesProcessStack extends cdk.Stack {
             'method.response.header.Access-Control-Allow-Methods': true,
           },
         }]
-      });
+      }
+    );
 
       resource.addMethod("PUT", s3Integration, {
-          authorizer: auth,
+          // authorizer: auth,
           methodResponses: [
               {
                   statusCode: "200",
                   responseParameters: {
                       'method.response.header.Access-Control-Allow-Origin': true,
-                      'method.response.header.Access-Control-Allow-Headers': true,
-                      'method.response.header.Access-Control-Allow-Methods': true,
+                      // 'method.response.header.Access-Control-Allow-Headers': true,
+                      // 'method.response.header.Access-Control-Allow-Methods': true,
                   }
               },
           ],
@@ -269,7 +271,11 @@ export class DesProcessStack extends cdk.Stack {
               "method.request.header.Content-Type": true,
           }
       });
-  
+      // resource.addCorsPreflight({
+      //   allowOrigins: apigateway.Cors.ALL_ORIGINS,
+      //   allowHeaders: apigateway.Cors.DEFAULT_HEADERS,
+      //   allowMethods: apigateway.Cors.ALL_METHODS
+      // })
     }
 
     private addMethodApiLambda(api: apigateway.RestApi, resourceString: string, method: string, lambdaFunction: lambda.Function, auth: apigateway.RequestAuthorizer, suffixDeveloper: string){
@@ -303,7 +309,15 @@ export class DesProcessStack extends cdk.Stack {
         proxy: true,
       });
       
-      resource.addMethod(method, lambdaIntegration, {authorizer: auth});
+      resource.addMethod(method, lambdaIntegration, 
+        {authorizer: auth}
+      );
+
+      // resource.addCorsPreflight({
+      //   allowOrigins: apigateway.Cors.ALL_ORIGINS,
+      //   allowHeaders: apigateway.Cors.DEFAULT_HEADERS,
+      //   allowMethods: apigateway.Cors.ALL_METHODS
+      // })
 
     }
 
@@ -1068,7 +1082,7 @@ export class DesProcessStack extends cdk.Stack {
   
       return new lambda.Function(this, `Ia1DesHandler${suffixDeveloper}`, {
         functionName: `Ia1Des${suffixDeveloper}`,
-        runtime: lambda.Runtime.PYTHON_3_7,
+        runtime: lambda.Runtime.PYTHON_3_9,
         code: lambda.Code.fromAsset('lambda/api-process'),
         handler: 'ia_1.lambda_handler',
         role: lambdaIa1Role,
@@ -1115,7 +1129,7 @@ export class DesProcessStack extends cdk.Stack {
   
       return new lambda.Function(this, `Ia2DesHandler${suffixDeveloper}`, {
         functionName: `Ia2Des${suffixDeveloper}`,
-        runtime: lambda.Runtime.PYTHON_3_7,
+        runtime: lambda.Runtime.PYTHON_3_9,
         code: lambda.Code.fromAsset('lambda/api-process'),
         handler: 'ia_2.lambda_handler',
         role: lambdaIa2Role,
@@ -1151,7 +1165,7 @@ export class DesProcessStack extends cdk.Stack {
   
       return new lambda.Function(this, `Ia3DesHandler${suffixDeveloper}`, {
         functionName: `Ia3Des${suffixDeveloper}`,
-        runtime: lambda.Runtime.PYTHON_3_7,
+        runtime: lambda.Runtime.PYTHON_3_9,
         code: lambda.Code.fromAsset('lambda/api-process'),
         handler: 'ia_3.lambda_handler',
         role: lambdaIa3Role,
@@ -1189,7 +1203,7 @@ export class DesProcessStack extends cdk.Stack {
   
       return new lambda.Function(this, `Ia4DesHandler${suffixDeveloper}`, {
         functionName: `Ia4Des${suffixDeveloper}`,
-        runtime: lambda.Runtime.PYTHON_3_7,
+        runtime: lambda.Runtime.PYTHON_3_9,
         code: lambda.Code.fromAsset('lambda/api-process'),
         handler: 'ia_4.lambda_handler',
         role: lambdaIa4Role,
@@ -1257,7 +1271,7 @@ export class DesProcessStack extends cdk.Stack {
   
       return new lambda.Function(this, `SavePhotoDesHandler${suffixDeveloper}`, {
         functionName: `SavePhotoDes${suffixDeveloper}`,
-        runtime: lambda.Runtime.PYTHON_3_7,
+        runtime: lambda.Runtime.PYTHON_3_9,
         code: lambda.Code.fromAsset('lambda/api-process'),
         handler: 'save_image.lambda_handler',
         role: lambdaSavePhotoRole,
@@ -1323,7 +1337,7 @@ export class DesProcessStack extends cdk.Stack {
   
       return new lambda.Function(this, `ErrorPhotoDesHandler${suffixDeveloper}`, {
         functionName: `ErrorPhotoDes${suffixDeveloper}`,
-        runtime: lambda.Runtime.PYTHON_3_7,
+        runtime: lambda.Runtime.PYTHON_3_9,
         code: lambda.Code.fromAsset('lambda/api-process'),
         handler: 'error_photo.lambda_handler',
         role: lambdaErrorPhotoRole,

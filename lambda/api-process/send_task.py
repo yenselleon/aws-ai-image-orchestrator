@@ -1,4 +1,4 @@
-from util import validation_nulls, put_sqs, clean_dictionary, put_dynamo, get_row_dynamo, create_presigned_url
+from util import validation_nulls, put_sqs, clean_dictionary, put_dynamo, get_row_dynamo, create_presigned_url,generate_uuid
 import json
 import base64
 import os
@@ -43,7 +43,7 @@ def lambda_handler(event, context):
             
             body = clean_dictionary(body, keys_validation_list)
 
-            uuid = body["rowid"]
+            uuid = generate_uuid(body["email"])
         
             row = get_row_dynamo(table_dynamo, uuid)
 
@@ -71,55 +71,82 @@ def lambda_handler(event, context):
                         })
                     }
 
-                else:
+                # else:
 
-                    nowUTC  = datetime.utcnow()
-                    nowSpain = nowUTC+timedelta(hours=1)
-                    body["rowid"] = uuid
-                    body["photo_processed"] = 1
-                    body["name"] = json_data["name"]
-                    body["email"] = json_data["email"]
-                    body["phone"] = json_data["phone"]
-                    body["sector"] = json_data["sector"]
-                    body["community"] = json_data["community"]
-                    body["company"] = json_data["company"]
-                    body["token"] = json_data["token"]
-                    body["status_process_id"] = int(json_data["status_process_id"])
-                    body["status_process_description"] = json_data["status_process_description"]
-                    body["creation_date"] = nowSpain.strftime('%Y-%m-%d %H:%M:%S.%f')
-                    body["bucket"] = 'des-images-initium'
-                    body["prefix_original"] = create_presigned_url(bucket_name='des-images-initium', object_name=body["prefix"])
-                    body["prefix_superhero_1"] = ""
-                    body["prefix_superhero_2"] = ""
-                    body["gender"] = ""
-                    body["emotion"] = ""
-                    body["AgeRange"] = ""
+                #     nowUTC  = datetime.utcnow()
+                #     nowSpain = nowUTC+timedelta(hours=1)
+                #     body["rowid"] = uuid
+                #     body["photo_processed"] = 1
+                #     body["name"] = json_data["name"]
+                #     body["email"] = json_data["email"]
+                #     body["phone"] = json_data["phone"]
+                #     body["sector"] = json_data["sector"]
+                #     body["community"] = json_data["community"]
+                #     body["company"] = json_data["company"]
+                #     body["token"] = json_data["token"]
+                #     body["status_process_id"] = int(json_data["status_process_id"])
+                #     body["status_process_description"] = json_data["status_process_description"]
+                #     body["creation_date"] = nowSpain.strftime('%Y-%m-%d %H:%M:%S.%f')
+                #     body["bucket"] = 'des-images-initium'
+                #     body["prefix_original"] = create_presigned_url(bucket_name='des-images-initium', object_name=body["prefix"])
+                #     body["prefix_superhero_1"] = ""
+                #     body["prefix_superhero_2"] = ""
+                #     body["gender"] = ""
+                #     body["emotion"] = ""
+                #     body["AgeRange"] = ""
 
-                    print(body)
+                #     print(body)
                     
-                    result_dynamo = put_dynamo(table_dynamo, body)
-                    result_sqs = put_sqs(sqs_url, body)
+                #     result_dynamo = put_dynamo(table_dynamo, body)
+                #     result_sqs = put_sqs(sqs_url, body)
 
-                    print("Resultado Insert Dynamo", result_dynamo)
-                    print("Resultado Insert SQS", result_sqs)
+                #     print("Resultado Insert Dynamo", result_dynamo)
+                #     print("Resultado Insert SQS", result_sqs)
 
-                    return {
-                        "statusCode": 200,
-                        'headers': headers,
-                        "body": json.dumps({
-                            "status": True,
-                            "message":json.dumps("Se ha enviado la foto correctamente.")
-                        })
-                    }
+                #     return {
+                #         "statusCode": 200,
+                #         'headers': headers,
+                #         "body": json.dumps({
+                #             "status": True,
+                #             "message":json.dumps("Se ha enviado la foto correctamente.")
+                #         })
+                #     }
 
             else:
 
+
+                nowUTC  = datetime.utcnow()
+                nowSpain = nowUTC+timedelta(hours=1)
+                body["rowid"] = uuid
+                body["photo_processed"] = 1
+                body["phone"] = ""
+                body["sector"] = ""
+                body["community"] = ""
+                body["company"] = ""
+                body["token"] = ""
+                body["status_process_id"] = 0
+                body["status_process_description"] = "No ha comenzado"
+                body["creation_date"] = nowSpain.strftime('%Y-%m-%d %H:%M:%S.%f')
+                body["bucket"] = 'des-images-initium'
+                body["prefix_original"] = create_presigned_url(bucket_name='des-images-initium', object_name=body["prefix"])
+                body["prefix_superhero_1"] = ""
+                body["prefix_superhero_2"] = ""
+                body["gender"] = ""
+                body["emotion"] = ""
+                body["AgeRange"] = ""
+
+                result_dynamo = put_dynamo(table_dynamo, body)
+                result_sqs = put_sqs(sqs_url, body)
+
+                print("Resultado Insert Dynamo", result_dynamo)
+                print("Resultado Insert SQS", result_sqs)
+
                 return {
-                    "statusCode": 400,
+                    "statusCode": 200,
                     'headers': headers,
                     "body": json.dumps({
                         "status": False,
-                        "message": json.dumps("Este correo no se encuentra registrado.")
+                        "message": json.dumps("Se ha enviado la foto correctamente.")
                     })
                 }
 
