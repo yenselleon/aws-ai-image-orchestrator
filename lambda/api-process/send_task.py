@@ -6,7 +6,7 @@ from datetime import datetime,timedelta
 table_dynamo = os.environ['TABLE_NAME']
 sqs_url = os.environ['QUEUE_URL']
 keys_validation_list = [
-    "rowid",
+    "email",
     "bucket",
     "prefix",
     "superHeroName"
@@ -119,6 +119,7 @@ def lambda_handler(event, context):
                 nowSpain = nowUTC+timedelta(hours=1)
                 body["rowid"] = uuid
                 body["photo_processed"] = 1
+                body["name"] = ""
                 body["phone"] = ""
                 body["sector"] = ""
                 body["community"] = ""

@@ -62,7 +62,7 @@ export class DesProcessStack extends cdk.Stack {
       const lambdaVerifyToken = this.createLambdaVerifyToken(dynamoTable, cloudwatch_create_log_groups, suffixDeveloper);
       const lambdaUpdateRow = this.createLambdaUpdateRow(dynamoTable, cloudwatch_create_log_groups, suffixDeveloper);
       const lambdaSendTask = this.createLambdaSendTask(props, queue, dynamoTable, cloudwatch_create_log_groups, suffixDeveloper);
-      const auth = this.createLambdaApiAuthorizer(suffixDeveloper);
+      // const auth = this.createLambdaApiAuthorizer(suffixDeveloper);
       const lambdaProcessRekognition = this.createLambdaRekognitionProcess(props, cloudwatch_create_log_groups, suffixDeveloper);
       const lambdaProcessData = this.createLambdaDataProcess(props, cloudwatch_create_log_groups, suffixDeveloper);
       const LambdaIA1 = this.createLambdaIA1(cloudwatch_create_log_groups, suffixDeveloper);
@@ -79,11 +79,11 @@ export class DesProcessStack extends cdk.Stack {
       
       const apiGatewayPhotos = this.createAPIGatewayPhotos(suffixDeveloper);
       const s3Integration = this.createS3Integration(props.bucketImagesName, suffixDeveloper);
-      this.addS3Endpoint(apiGatewayPhotos, s3Integration, auth);
+      this.addS3Endpoint(apiGatewayPhotos, s3Integration);
       
       // this.addMethodApiLambda(apiGatewayPhotos, 'registry', 'POST', lambdaRegistry, auth, suffixDeveloper);
       // this.addMethodApiLambda(apiGatewayPhotos, 'verify', 'POST', lambdaVerifyToken, auth, suffixDeveloper);
-      this.addMethodApiLambda(apiGatewayPhotos, 'send', 'POST', lambdaSendTask, auth, suffixDeveloper);
+      this.addMethodApiLambda(apiGatewayPhotos, 'send', 'POST', lambdaSendTask,  suffixDeveloper);
       
       /** End Apigateway Rest */
       
@@ -221,7 +221,7 @@ export class DesProcessStack extends cdk.Stack {
       });
     }
     
-    private addS3Endpoint(apiGateway: apigateway.RestApi, s3Integration: apigateway.AwsIntegration, auth: apigateway.RequestAuthorizer){
+    private addS3Endpoint(apiGateway: apigateway.RestApi, s3Integration: apigateway.AwsIntegration){
       const resource = apiGateway.root
           .addResource("assets")
           .addResource("{folder}")
@@ -278,7 +278,7 @@ export class DesProcessStack extends cdk.Stack {
       // })
     }
 
-    private addMethodApiLambda(api: apigateway.RestApi, resourceString: string, method: string, lambdaFunction: lambda.Function, auth: apigateway.RequestAuthorizer, suffixDeveloper: string){
+    private addMethodApiLambda(api: apigateway.RestApi, resourceString: string, method: string, lambdaFunction: lambda.Function,  suffixDeveloper: string){
       const resource = api.root.addResource(resourceString);
 
       resource.addMethod('OPTIONS', new apigateway.MockIntegration({
@@ -310,7 +310,7 @@ export class DesProcessStack extends cdk.Stack {
       });
       
       resource.addMethod(method, lambdaIntegration, 
-        {authorizer: auth}
+        // {authorizer: auth}
       );
 
       // resource.addCorsPreflight({
