@@ -1,0 +1,147 @@
+"""
+Shows how to generate an image from a reference image with SDXL 1.0 (on demand).
+"""
+import base64
+import io
+import json
+import logging
+import boto3
+from PIL import Image
+from io import BytesIO
+import os
+from botocore.config import Config
+from util import upload_img
+from botocore.exceptions import ClientError
+
+public_bucket = os.environ['PUBLIC_BUCKET']
+class ImageError(Exception):
+    "Custom exception for errors returned by SDXL"
+    def __init__(self, message):
+        self.message = message
+
+
+logger = logging.getLogger(__name__)
+logging.basicConfig(level=logging.INFO)
+
+client_config = Config(
+    region_name = 'us-east-1',
+)
+
+
+def generate_image(model_id, body):
+
+    logger.info("Generating image with SDXL model %s", model_id)
+
+    bedrock = boto3.client(service_name='bedrock-runtime', config=client_config)
+   
+    accept = "application/json"
+    content_type = "application/json"
+
+    response = bedrock.invoke_model(
+        body=body, modelId=model_id, accept=accept, contentType=content_type
+    )
+    response_body = json.loads(response.get("body").read())
+    print(response_body['result'])
+
+    base64_image = response_body.get("artifacts")[0].get("base64")
+    base64_bytes = base64_image.encode('ascii')
+    image_bytes = base64.b64decode(base64_bytes)
+
+    finish_reason = response_body.get("artifacts")[0].get("finishReason")
+
+    if finish_reason == 'ERROR' or finish_reason == 'CONTENT_FILTERED':
+        raise ImageError(f"Image generation error. Error code is {finish_reason}")
+
+
+    logger.info("Successfully generated image withvthe SDXL 1.0 model %s", model_id)
+
+    return image_bytes
+
+
+def lambda_handler(event, context):
+    # TODO implement
+    
+    """
+    Entrypoint for SDXL example.
+    """
+
+    #logging.basicConfig(level = logging.INFO, format = "%(levelname)s: %(message)s")
+
+    model_id='stability.stable-diffusion-xl-v1'
+
+    prompt=""" Comic book art,  superman costume """
+    negative_prompt= """Ugly, duplicate, morbid, mutilated, out of frame, extra, disfigured, bad art, deformed, poorly drawn, extra limbs, close up, b&w, weird colors, blurry, watermark, weapon, cane, disfigured, extra limbs, watermark, weapon, cane, extra fingers, mutated hands, poorly drawn hands, bad proportions, extra limbs, gross proportions, malformed limbs, missing arms, extra arms, extra legs, mutated hands, fused fingers, too many fingers"""
+    # Read reference image from file and encode as base64 strings.
+
+    print("event", event)
+    
+    bucket_des_images= event["bucket"]
+
+    prefix = event["prefix"]
+    
+    bucket_output_name="output-test-des"
+    
+    s3 = boto3.client("s3") 
+    
+    obj = s3.get_object(Bucket=bucket_des_images, Key=prefix )
+    
+    image = Image.open(BytesIO(obj['Body'].read()))
+    
+    image_resize = image.resize((960, 832))
+    
+    print("image", image_resize)
+    
+    image_resize.save(f'/tmp/{prefix.split("/")[-1]}')
+    
+    with open(f'/tmp/{prefix.split("/")[-1]}', "rb") as f:
+        init_image = base64.b64encode(f.read()).decode('utf8')
+    
+    #init_image = base64.b64encode(image_resize.read()).decode('utf8')
+    
+   # with open("/path/to/image", "rb") as image_file:
+    #  init_image = base64.b64encode(image_file.read()).decode('utf8')
+
+    # Create request body.
+    body=json.dumps({
+        "text_prompts": [
+        {
+        "text": prompt,
+        "weight": 1
+        },
+        {
+        "text": negative_prompt,
+        "weight": -1
+        }
+    ],
+    "init_image": init_image,
+    "style_preset": "comic-book",
+    "steps": 30,
+    "seed":2920152419
+    })
+
+    try:
+        image_bytes=generate_image(model_id = model_id,
+                                 body = body)
+                                 
+
+        upload_img(bucket_name=public_bucket, object_key=f"super_hero/{prefix.split("/")[-1]}_super_hero.png", file=image_bytes)
+        
+        return {
+        'statusCode': 200,
+        'body': event
+        }
+
+
+    except ClientError as err:
+        message=err.response["Error"]["Message"]
+        logger.error("A client error occurred: %s", message)
+        
+        print("A client error occured: " +
+              format(message))
+    except ImageError as err:
+        logger.error(err.message)
+        print(err.message)
+
+
+    
+

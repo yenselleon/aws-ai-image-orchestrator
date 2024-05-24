@@ -8,7 +8,7 @@ const athena = new AWS.Athena({ region: 'eu-west-1' });
 exports.handler = async () => {
 
 
-  const queryString = 'SELECT * FROM "des"."des_analytics";';
+  const queryString = 'SELECT * FROM "des"."data_des_yleon";';
   const endpoint = process.env.ENDPOINT;
   const tableName = process.env.TABLE_STATUS;
   const tableConnections = process.env.TABLE_CONNECTIONS;

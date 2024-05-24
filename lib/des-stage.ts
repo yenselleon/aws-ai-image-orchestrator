@@ -43,5 +43,11 @@ export class DesStage extends Stage {
       bucketDataName:bucketDataName
     }, '-daquino');
 
+    new DesProcessStack(this, 'DesProcessStackYleon',{
+      bucketImagesName:bucketImagesName,
+      bucketImagesPublicName: bucketImagesPublicName,
+      bucketDataName:bucketDataName
+    }, '-yleon');
+
   }
 }

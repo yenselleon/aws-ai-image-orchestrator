@@ -65,10 +65,11 @@ export class DesProcessStack extends cdk.Stack {
       const auth = this.createLambdaApiAuthorizer(suffixDeveloper);
       const lambdaProcessRekognition = this.createLambdaRekognitionProcess(props, cloudwatch_create_log_groups, suffixDeveloper);
       const lambdaProcessData = this.createLambdaDataProcess(props, cloudwatch_create_log_groups, suffixDeveloper);
-      const LambdaIA1 = this.createLambdaIA1(cloudwatch_create_log_groups, suffixDeveloper);
-      const LambdaIA2 = this.createLambdaIA2(props, cloudwatch_create_log_groups, suffixDeveloper);
-      const LambdaIA3 = this.createLambdaIA3(cloudwatch_create_log_groups, suffixDeveloper);
-      const LambdaIA4 = this.createLambdaIA4(cloudwatch_create_log_groups, suffixDeveloper);
+      const LambdaIABedrock = this.createLambdaIABedrock(props, cloudwatch_create_log_groups, suffixDeveloper);
+      //const LambdaIA1 = this.createLambdaIA1(cloudwatch_create_log_groups, suffixDeveloper);
+      //const LambdaIA2 = this.createLambdaIA2(props, cloudwatch_create_log_groups, suffixDeveloper);
+      //const LambdaIA3 = this.createLambdaIA3(cloudwatch_create_log_groups, suffixDeveloper);
+      //const LambdaIA4 = this.createLambdaIA4(cloudwatch_create_log_groups, suffixDeveloper);
       const LambdaSavePhoto = this.createLambdaSavePhoto(props, cloudwatch_create_log_groups, arn_role_ses, suffixDeveloper);
       const LambdaErrorPhoto = this.createLambdaErrorPhoto(dynamoTable, cloudwatch_create_log_groups, arn_role_ses, suffixDeveloper)
       
@@ -129,7 +130,7 @@ export class DesProcessStack extends cdk.Stack {
       // cdk.Tags.of(this).add("suffixDeveloper", suffixDeveloper);
 
       /** Start Step Function */
-      const stateMachine = this.stateMachineDes(suffixDeveloper, lambdaProcessRekognition, lambdaProcessData, lambdaUpdateRow, LambdaIA1, LambdaIA2, LambdaIA3, LambdaIA4, LambdaSavePhoto, LambdaErrorPhoto, LambdaForStatus);
+      const stateMachine = this.stateMachineDes(suffixDeveloper, lambdaProcessRekognition, lambdaProcessData, lambdaUpdateRow, LambdaIABedrock, LambdaSavePhoto, LambdaErrorPhoto, LambdaForStatus);
       /** End Step Function */
       
       /** Start Lambda with SQS Trigger */
@@ -431,7 +432,7 @@ export class DesProcessStack extends cdk.Stack {
         removalPolicy: cdk.RemovalPolicy.DESTROY,
         stream: dynamodb.StreamViewType.OLD_IMAGE
       });
-
+    
 
     } 
 
@@ -671,7 +672,7 @@ export class DesProcessStack extends cdk.Stack {
       })
   
       const lambdaAuthorizerFunction = new lambda.Function(this, `api-lambda-authorizer-des${suffixDeveloper}`, {
-        runtime: lambda.Runtime.NODEJS_14_X,
+        runtime: lambda.Runtime.NODEJS_18_X,
         memorySize: 128,
         timeout: cdk.Duration.seconds(5),
         handler: 'app.handler',
@@ -730,7 +731,7 @@ export class DesProcessStack extends cdk.Stack {
 
       return new lambda.Function(this, `ConnectionsWsLambda${suffixDeveloper}`, {
         functionName: `ConnectionsWsLambda${suffixDeveloper}`,
-        runtime: lambda.Runtime.NODEJS_14_X, 
+        runtime: lambda.Runtime.NODEJS_16_X, 
         code: lambda.Code.fromAsset('lambda/web-socket/connected'),
         handler: 'wsConnections.handler',
         role: lambdaConnectionsWsRole,
@@ -767,7 +768,7 @@ export class DesProcessStack extends cdk.Stack {
 
       return new lambda.Function(this, `DisconnectionsWsLambda${suffixDeveloper}`, {
         functionName: `DisconnectionsWsLambda${suffixDeveloper}`,
-        runtime: lambda.Runtime.NODEJS_14_X, 
+        runtime: lambda.Runtime.NODEJS_16_X, 
         code: lambda.Code.fromAsset('lambda/web-socket/disconnected'),
         handler: 'disconnectedLambda.handler',
         role: lambdaDisconnectionsWsRole,
@@ -817,7 +818,7 @@ export class DesProcessStack extends cdk.Stack {
     
         return new lambda.Function(this, `ProcessRekognitionDesHandler${suffixDeveloper}`, {
           functionName: `ProcessRekognitionDes${suffixDeveloper}`,
-          runtime: lambda.Runtime.NODEJS_18_X,    // execution environment
+          runtime: lambda.Runtime.NODEJS_16_X,    // execution environment
           code: lambda.Code.fromAsset('lambda/rekognition'),  // code loaded from "lambda" directory
           handler: 'process-image-rekognition.handler',         // file is "upload-image", function is "handler"
           role: lambdaImageProcessRekognitionRole,
@@ -994,8 +995,8 @@ export class DesProcessStack extends cdk.Stack {
           `${tableConnections.tableArn}/*`,
           `${tableStatus.tableArn}`,
           `${tableStatus.tableArn}/*`,
-          'arn:aws:dynamodb:eu-west-1:575492523783:table/table-des',
-          'arn:aws:dynamodb:eu-west-1:575492523783:table/table-des/*',
+          'arn:aws:dynamodb:eu-west-1:575492523783:table/table-des-yleon',
+          'arn:aws:dynamodb:eu-west-1:575492523783:table/table-des-yleon/*',
           "arn:aws:execute-api:*:*:*"
         ]
       });
@@ -1009,7 +1010,7 @@ export class DesProcessStack extends cdk.Stack {
           "arn:aws:s3:::aws-athena-query-results-*",
           "arn:aws:s3:::athena-results-initium-des/*",
           "arn:aws:s3:::athena-results-initium-des",
-          "arn:aws:s3:::des-data-initium/data_des/*",
+          "arn:aws:s3:::des-data-initium/data_des_yleon/*",
           "arn:aws:s3:::des-data-initium"
         ]
       })
@@ -1040,7 +1041,7 @@ export class DesProcessStack extends cdk.Stack {
 
       return  new lambda.Function(this, `getStatusLambda${suffixDeveloper}`, {
         functionName: `getStatusLambda${suffixDeveloper}`,
-        runtime: lambda.Runtime.NODEJS_14_X, 
+        runtime: lambda.Runtime.NODEJS_16_X, 
         code: lambda.Code.fromAsset('lambda/web-socket/default'),
         handler: 'getStatusLambda.handler',
         timeout: cdk.Duration.seconds(30),
@@ -1055,24 +1056,67 @@ export class DesProcessStack extends cdk.Stack {
       });     
     }
 
-    private createLambdaIA1(cloudwatch: iam.PolicyStatement, suffixDeveloper: string){
+    private createLambdaIABedrock(props: DesProcessStackProps, cloudwatch: iam.PolicyStatement, suffixDeveloper: string){
 
-      const lambdaIa1Role = new iam.Role(this, `lambda-role-ia-1-des-handler${suffixDeveloper}`, {
+      const lambdaIa1Role = new iam.Role(this, `lambda-role-ia-bedrock-des-handler${suffixDeveloper}`, {
         assumedBy: new iam.ServicePrincipal('lambda.amazonaws.com'),
-        roleName: `lambda-role-ia-1-des${suffixDeveloper}`,
+        roleName: `lambda-role-ia-bedrock-des${suffixDeveloper}`,
         description: 'Rol para función lambda que obtiene las Keys para el proceso de IA.',
       });
+
+      //rol policy
+      const s3_inline_policy_data_put = new iam.PolicyStatement({
+        effect: iam.Effect.ALLOW,
+        actions: [
+            "s3:ListBucket",
+            "s3:PutObject",
+            "s3:GetObject"
+        ],
+        resources: [
+          `arn:aws:s3:::${props.bucketImagesName}`,
+          `arn:aws:s3:::${props.bucketImagesName}/*`,
+          `arn:aws:s3:::${props.bucketImagesPublicName}/`,
+          `arn:aws:s3:::${props.bucketImagesPublicName}/*`
+        ]
+      });
+
+      //bedrock rol policy
+      const bedrock_inline_policy_data_put = new iam.PolicyStatement({
+        effect: iam.Effect.ALLOW,
+        actions: [
+            "bedrock:*",
+        ],
+        resources: [
+          `*`,
+         
+        ]
+      });
+
+      const ssmPermission = new iam.PolicyStatement({
+        actions: [
+          "ssm:GetParameter", 
+          "ssm:GetParameters"
+        ],
+        effect: iam.Effect.ALLOW,
+        resources: ['*'],
+      })
     
       lambdaIa1Role.addToPolicy(cloudwatch);
+      lambdaIa1Role.addToPolicy(ssmPermission);
+      lambdaIa1Role.addToPolicy(s3_inline_policy_data_put);
+      lambdaIa1Role.addToPolicy(bedrock_inline_policy_data_put);
+
   
-  
-      return new lambda.Function(this, `Ia1DesHandler${suffixDeveloper}`, {
-        functionName: `Ia1Des${suffixDeveloper}`,
-        runtime: lambda.Runtime.PYTHON_3_7,
+      return new lambda.Function(this, `IaBedrockDesHandler${suffixDeveloper}`, {
+        functionName: `IaBedrockDes${suffixDeveloper}`,
+        runtime: lambda.Runtime.PYTHON_3_12,
         code: lambda.Code.fromAsset('lambda/api-process'),
-        handler: 'ia_1.lambda_handler',
+        handler: 'ia_bedrock.lambda_handler',
         role: lambdaIa1Role,
         timeout: cdk.Duration.seconds(80),
+        environment: {
+          "PUBLIC_BUCKET": props.bucketImagesPublicName
+        },
         logRetention: cdk.aws_logs.RetentionDays.ONE_WEEK
       });
 
@@ -1115,14 +1159,15 @@ export class DesProcessStack extends cdk.Stack {
   
       return new lambda.Function(this, `Ia2DesHandler${suffixDeveloper}`, {
         functionName: `Ia2Des${suffixDeveloper}`,
-        runtime: lambda.Runtime.PYTHON_3_7,
+        runtime: lambda.Runtime.PYTHON_3_9,
         code: lambda.Code.fromAsset('lambda/api-process'),
         handler: 'ia_2.lambda_handler',
         role: lambdaIa2Role,
         timeout: cdk.Duration.seconds(80),
         environment: {
           "TOKEN": "DES-2023-IA-TOON-TOKEN",
-          "IDENTIFY": "DES-2023-IA-TOON-IDENTIFY"
+          "IDENTIFY": "DES-2023-IA-TOON-IDENTIFY",
+          "PUBLIC_BUCKET": props.bucketImagesPublicName
         },
         logRetention: cdk.aws_logs.RetentionDays.ONE_WEEK
       });
@@ -1151,7 +1196,7 @@ export class DesProcessStack extends cdk.Stack {
   
       return new lambda.Function(this, `Ia3DesHandler${suffixDeveloper}`, {
         functionName: `Ia3Des${suffixDeveloper}`,
-        runtime: lambda.Runtime.PYTHON_3_7,
+        runtime: lambda.Runtime.PYTHON_3_9,
         code: lambda.Code.fromAsset('lambda/api-process'),
         handler: 'ia_3.lambda_handler',
         role: lambdaIa3Role,
@@ -1189,7 +1234,7 @@ export class DesProcessStack extends cdk.Stack {
   
       return new lambda.Function(this, `Ia4DesHandler${suffixDeveloper}`, {
         functionName: `Ia4Des${suffixDeveloper}`,
-        runtime: lambda.Runtime.PYTHON_3_7,
+        runtime: lambda.Runtime.PYTHON_3_9,
         code: lambda.Code.fromAsset('lambda/api-process'),
         handler: 'ia_4.lambda_handler',
         role: lambdaIa4Role,
@@ -1257,7 +1302,7 @@ export class DesProcessStack extends cdk.Stack {
   
       return new lambda.Function(this, `SavePhotoDesHandler${suffixDeveloper}`, {
         functionName: `SavePhotoDes${suffixDeveloper}`,
-        runtime: lambda.Runtime.PYTHON_3_7,
+        runtime: lambda.Runtime.PYTHON_3_12,
         code: lambda.Code.fromAsset('lambda/api-process'),
         handler: 'save_image.lambda_handler',
         role: lambdaSavePhotoRole,
@@ -1323,7 +1368,7 @@ export class DesProcessStack extends cdk.Stack {
   
       return new lambda.Function(this, `ErrorPhotoDesHandler${suffixDeveloper}`, {
         functionName: `ErrorPhotoDes${suffixDeveloper}`,
-        runtime: lambda.Runtime.PYTHON_3_7,
+        runtime: lambda.Runtime.PYTHON_3_9,
         code: lambda.Code.fromAsset('lambda/api-process'),
         handler: 'error_photo.lambda_handler',
         role: lambdaErrorPhotoRole,
@@ -1343,7 +1388,7 @@ export class DesProcessStack extends cdk.Stack {
     /******************************************************/
     /******************************************************/
 
-    private stateMachineDes(suffixDeveloper: string, lambdaProcessRekognition: lambda.Function, lambdaProcessData: lambda.Function, lambdaUpdateRow: lambda.Function, LambdaIA1: lambda.Function, LambdaIA2: lambda.Function, LambdaIA3: lambda.Function, LambdaIA4: lambda.Function, LambdaSavePhoto: lambda.Function, LambdaErrorPhoto: lambda.Function, LambdaForStatus: lambda.Function) {
+    private stateMachineDes(suffixDeveloper: string, lambdaProcessRekognition: lambda.Function, lambdaProcessData: lambda.Function, lambdaUpdateRow: lambda.Function, LambdaIABedrock: lambda.Function, LambdaSavePhoto: lambda.Function, LambdaErrorPhoto: lambda.Function, LambdaForStatus: lambda.Function) {
       const stateMachineRole = new iam.Role(this, `state-machine-role-des-handler${suffixDeveloper}`, {
           assumedBy: new iam.ServicePrincipal('states.amazonaws.com'),
           roleName: `statemachine-role-des-handler${suffixDeveloper}`,
@@ -1432,25 +1477,18 @@ export class DesProcessStack extends cdk.Stack {
         resultPath: "$",
       });
 
-      const applyIA1Process11 = new tasks.LambdaInvoke(this,`Proceso obtencion de credenciales${suffixDeveloper}`, {
-        lambdaFunction: LambdaIA1,
+      const applyIA1Process11 = new tasks.LambdaInvoke(this,`Inicio procesamiento imagen por IA Bedrock${suffixDeveloper}`, {
+        lambdaFunction: LambdaIABedrock,
         inputPath: "$.Payload",
         outputPath: "$",
         resultPath: "$",   
       });
 
-      const choiceIa1Process12 = new sfn.Choice(this, `¿Error en credenciales${suffixDeveloper}?`);
+      const choiceIa1Process12 = new sfn.Choice(this, `¿Error en procesamiento de imagen por Bedrock IA${suffixDeveloper}?`);
 
-      const applyIA2Process13 = new tasks.LambdaInvoke(this,`Proceso enviar imagen${suffixDeveloper}`, {
-        lambdaFunction: LambdaIA2,
-        inputPath: "$.Payload",
-        outputPath: "$",
-        resultPath: "$",   
-      });
-      choiceIa1Process12.when(sfn.Condition.numberEquals('$.Payload.statusCode', 200), applyIA2Process13);
       
 
-      const waitReintentar14 = new sfn.Wait(this, `Reintento cartoon numero 1${suffixDeveloper}`, {
+      const waitReintentar14 = new sfn.Wait(this, `Reintento cartoon Bedrock${suffixDeveloper}`, {
         time: sfn.WaitTime.duration(cdk.Duration.seconds(5))
       });
 
@@ -1463,47 +1501,24 @@ export class DesProcessStack extends cdk.Stack {
       //waitReintentar14.next(Fail);
       choiceIa1Process12.otherwise(waitReintentar14);
 
-      const choiceIa2Process15 = new sfn.Choice(this, `¿Error subiendo imagen${suffixDeveloper}?`);
-      applyIA2Process13.next(choiceIa2Process15);
-
-      const applyIA3Process16 = new tasks.LambdaInvoke(this,`Proceso iniciar batch${suffixDeveloper}`, {
-        lambdaFunction: LambdaIA3,
-        inputPath: "$.Payload",
-        outputPath: "$",
-        resultPath: "$",   
-      });
-      choiceIa2Process15.when(sfn.Condition.numberEquals('$.Payload.statusCode', 200), applyIA3Process16);
-      choiceIa2Process15.otherwise(waitReintentar14);
-
-      const choiceIa3Process17 = new sfn.Choice(this, `¿Error enviando el batch${suffixDeveloper}?`);
-      applyIA3Process16.next(choiceIa3Process17);
-
-      const applyIA3Process18 = new tasks.LambdaInvoke(this,`Proceso get images${suffixDeveloper}`, {
-        lambdaFunction: LambdaIA4,
-        inputPath: "$.Payload",
-        outputPath: "$",
-        resultPath: "$",   
-      });
-      choiceIa3Process17.when(sfn.Condition.numberEquals('$.Payload.statusCode', 200), applyIA3Process18);
-      choiceIa3Process17.otherwise(waitReintentar14);
-
-      const choiceIa4Process19 = new sfn.Choice(this, `¿Error obteniendo imagen${suffixDeveloper}?`);
-      applyIA3Process18.next(choiceIa4Process19);
 
       const choiceIa4Process20 = new sfn.Choice(this, `¿Esta lista la imagen${suffixDeveloper}?`);
-      choiceIa4Process19.when(sfn.Condition.numberEquals('$.Payload.statusCode', 200), choiceIa4Process20);
-      choiceIa4Process19.otherwise(waitReintentar14);
+      //choiceIa4Process19.when(sfn.Condition.numberEquals('$.Payload.statusCode', 200), choiceIa4Process20);
+      //choiceIa4Process19.otherwise(waitReintentar14);
       
 
-      const waitReintentar21 = new sfn.Wait(this, `Espera imagen${suffixDeveloper}`, {
+      /* const waitReintentar21 = new sfn.Wait(this, `Espera imagen${suffixDeveloper}`, {
         time: sfn.WaitTime.duration(cdk.Duration.seconds(5))
-      });
-      choiceIa4Process20.when(sfn.Condition.numberEquals('$.Payload.continue', 1), waitReintentar21);
-      waitReintentar21.next(applyIA3Process18);
+      }); */
+      /* choiceIa4Process20.when(sfn.Condition.numberEquals('$.Payload.continue', 1), waitReintentar21);
+      waitReintentar21.next(applyIA3Process18); */
 
       const passSaveImageProcess22_1= new sfn.Pass(this, `Filtrar Body paso 4${suffixDeveloper}`, {
         outputPath: "$.Payload.body",
       });
+
+      choiceIa1Process12.when(sfn.Condition.numberEquals('$.Payload.statusCode', 200), passSaveImageProcess22_1);
+
       choiceIa4Process20.otherwise(passSaveImageProcess22_1);
 
       const passSaveImageProcess22_2= new sfn.Pass(this, `Agregar datos de paso 4${suffixDeveloper}`, {

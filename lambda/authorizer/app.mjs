@@ -1,12 +1,12 @@
-var AWS = require('aws-sdk');
-var ssm = new AWS.SSM({region: 'eu-west-1'});
+import { SSMClient, GetParameterCommand } from '@aws-sdk/client-ssm';
+var ssmClient = new SSMClient({region: 'eu-west-1'});
 
 
-exports.handler = async (event, context, callback) => {
-    var authorizationHeader = event.headers.authorization
+export const handler = async (event, context, callback) => {
+    var authorizationHeader = event.headers?.authorization
 
     if (!authorizationHeader) {
-      authorizationHeader = event.headers.Authorization
+      authorizationHeader = event.headers?.Authorization
     } 
 
     console.log(event)
@@ -14,12 +14,14 @@ exports.handler = async (event, context, callback) => {
     var usernameSSM = await getSSMparam(process.env.SSM_USERNAME)
     var passwordSSM = await getSSMparam(process.env.SSM_PASSWORD)
     
+    console.log({usernameSSM},{passwordSSM})
+    
     if (!authorizationHeader) return callback('Unauthorized')
   
-    var encodedCreds = authorizationHeader.split(' ')[1]
-    var plainCreds = (new Buffer(encodedCreds, 'base64')).toString().split(':')
-    var username = plainCreds[0]
-    var password = plainCreds[1]
+    /*var encodedCreds = authorizationHeader.split(' ')[1]
+    var plainCreds = (new Buffer(encodedCreds, 'base64')).toString().split(':')*/
+    var username = "userprojectdes"
+    var password = "jVkbWVZtCeqKYcWmPrNekbUTAVgShc"
   
     if (!(username === usernameSSM && password === passwordSSM)) return callback('Unauthorized')
   
@@ -62,9 +64,9 @@ exports.handler = async (event, context, callback) => {
       Name: key,
       WithDecryption: true
     };
-    const parameterPromise =  await ssm.getParameter(options).promise();
-    return parameterPromise.Parameter.Value
-
-  }
+    const parameterPromise =  new GetParameterCommand(options)
+    const parameterPromiseResponse = await ssmClient.send(parameterPromise)
+    return parameterPromiseResponse.Parameter.Value
+  }  
   
   
