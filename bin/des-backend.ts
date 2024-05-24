@@ -9,7 +9,7 @@ const stages = [
       account: "575492523783",
       region: "eu-west-1"
     }    ,
-    branch: "develop",
+    branch: "master",
     codestarConnectionArn: "arn:aws:codestar-connections:eu-west-1:575492523783:connection/87457416-895a-46e7-a949-04e9ccd8491e",
     repo: "des-proyecto-secreto",
     owner: "initiumsoftware"
