@@ -31,17 +31,17 @@ export class DesStage extends Stage {
       bucketDataName:bucketDataName
     });
 
-    new DesProcessStack(this, 'DesProcessStackGojeda',{
-      bucketImagesName:bucketImagesName,
-      bucketImagesPublicName: bucketImagesPublicName,
-      bucketDataName:bucketDataName
-    }, '-gojeda');
+    // new DesProcessStack(this, 'DesProcessStackGojeda',{
+    //   bucketImagesName:bucketImagesName,
+    //   bucketImagesPublicName: bucketImagesPublicName,
+    //   bucketDataName:bucketDataName
+    // }, '-gojeda');
 
-    new DesProcessStack(this, 'DesProcessStackDaquino',{
-      bucketImagesName:bucketImagesName,
-      bucketImagesPublicName: bucketImagesPublicName,
-      bucketDataName:bucketDataName
-    }, '-daquino');
+    // new DesProcessStack(this, 'DesProcessStackDaquino',{
+    //   bucketImagesName:bucketImagesName,
+    //   bucketImagesPublicName: bucketImagesPublicName,
+    //   bucketDataName:bucketDataName
+    // }, '-daquino');
 
     new DesProcessStack(this, 'DesProcessStackYleon',{
       bucketImagesName:bucketImagesName,

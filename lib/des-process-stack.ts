@@ -62,7 +62,7 @@ export class DesProcessStack extends cdk.Stack {
       const lambdaVerifyToken = this.createLambdaVerifyToken(dynamoTable, cloudwatch_create_log_groups, suffixDeveloper);
       const lambdaUpdateRow = this.createLambdaUpdateRow(dynamoTable, cloudwatch_create_log_groups, suffixDeveloper);
       const lambdaSendTask = this.createLambdaSendTask(props, queue, dynamoTable, cloudwatch_create_log_groups, suffixDeveloper);
-      const auth = this.createLambdaApiAuthorizer(suffixDeveloper);
+      // const auth = this.createLambdaApiAuthorizer(suffixDeveloper);
       const lambdaProcessRekognition = this.createLambdaRekognitionProcess(props, cloudwatch_create_log_groups, suffixDeveloper);
       const lambdaProcessData = this.createLambdaDataProcess(props, cloudwatch_create_log_groups, suffixDeveloper);
       const LambdaIABedrock = this.createLambdaIABedrock(props, cloudwatch_create_log_groups, suffixDeveloper);
@@ -80,11 +80,11 @@ export class DesProcessStack extends cdk.Stack {
       
       const apiGatewayPhotos = this.createAPIGatewayPhotos(suffixDeveloper);
       const s3Integration = this.createS3Integration(props.bucketImagesName, suffixDeveloper);
-      this.addS3Endpoint(apiGatewayPhotos, s3Integration, auth);
+      this.addS3Endpoint(apiGatewayPhotos, s3Integration);
       
-      this.addMethodApiLambda(apiGatewayPhotos, 'registry', 'POST', lambdaRegistry, auth, suffixDeveloper);
-      this.addMethodApiLambda(apiGatewayPhotos, 'verify', 'POST', lambdaVerifyToken, auth, suffixDeveloper);
-      this.addMethodApiLambda(apiGatewayPhotos, 'send', 'POST', lambdaSendTask, auth, suffixDeveloper);
+      // this.addMethodApiLambda(apiGatewayPhotos, 'registry', 'POST', lambdaRegistry, auth, suffixDeveloper);
+      // this.addMethodApiLambda(apiGatewayPhotos, 'verify', 'POST', lambdaVerifyToken, auth, suffixDeveloper);
+      this.addMethodApiLambda(apiGatewayPhotos, 'send', 'POST', lambdaSendTask,  suffixDeveloper);
       
       /** End Apigateway Rest */
       
@@ -171,7 +171,7 @@ export class DesProcessStack extends cdk.Stack {
       return new apigateway.RestApi(this, `des-api-project${suffixDeveloper}`, {
         restApiName: `Api proyecto DES ${suffixDeveloper}`,
         binaryMediaTypes:["image/*"],
-        endpointTypes: [apigateway.EndpointType.REGIONAL]
+        // endpointTypes: [apigateway.EndpointType.REGIONAL]
       });
     }
   
@@ -222,7 +222,7 @@ export class DesProcessStack extends cdk.Stack {
       });
     }
     
-    private addS3Endpoint(apiGateway: apigateway.RestApi, s3Integration: apigateway.AwsIntegration, auth: apigateway.RequestAuthorizer){
+    private addS3Endpoint(apiGateway: apigateway.RestApi, s3Integration: apigateway.AwsIntegration){
       const resource = apiGateway.root
           .addResource("assets")
           .addResource("{folder}")
@@ -241,7 +241,8 @@ export class DesProcessStack extends cdk.Stack {
         requestTemplates: {
           "application/json": "{ \"statusCode\": 200 }"
         }
-      }), {
+      }), 
+      {
         methodResponses: [{
           statusCode: '200',
           responseParameters: {
@@ -250,17 +251,18 @@ export class DesProcessStack extends cdk.Stack {
             'method.response.header.Access-Control-Allow-Methods': true,
           },
         }]
-      });
+      }
+    );
 
       resource.addMethod("PUT", s3Integration, {
-          authorizer: auth,
+          // authorizer: auth,
           methodResponses: [
               {
                   statusCode: "200",
                   responseParameters: {
                       'method.response.header.Access-Control-Allow-Origin': true,
-                      'method.response.header.Access-Control-Allow-Headers': true,
-                      'method.response.header.Access-Control-Allow-Methods': true,
+                      // 'method.response.header.Access-Control-Allow-Headers': true,
+                      // 'method.response.header.Access-Control-Allow-Methods': true,
                   }
               },
           ],
@@ -270,10 +272,14 @@ export class DesProcessStack extends cdk.Stack {
               "method.request.header.Content-Type": true,
           }
       });
-  
+      // resource.addCorsPreflight({
+      //   allowOrigins: apigateway.Cors.ALL_ORIGINS,
+      //   allowHeaders: apigateway.Cors.DEFAULT_HEADERS,
+      //   allowMethods: apigateway.Cors.ALL_METHODS
+      // })
     }
 
-    private addMethodApiLambda(api: apigateway.RestApi, resourceString: string, method: string, lambdaFunction: lambda.Function, auth: apigateway.RequestAuthorizer, suffixDeveloper: string){
+    private addMethodApiLambda(api: apigateway.RestApi, resourceString: string, method: string, lambdaFunction: lambda.Function,  suffixDeveloper: string){
       const resource = api.root.addResource(resourceString);
 
       resource.addMethod('OPTIONS', new apigateway.MockIntegration({
@@ -304,7 +310,15 @@ export class DesProcessStack extends cdk.Stack {
         proxy: true,
       });
       
-      resource.addMethod(method, lambdaIntegration, {authorizer: auth});
+      resource.addMethod(method, lambdaIntegration, 
+        // {authorizer: auth}
+      );
+
+      // resource.addCorsPreflight({
+      //   allowOrigins: apigateway.Cors.ALL_ORIGINS,
+      //   allowHeaders: apigateway.Cors.DEFAULT_HEADERS,
+      //   allowMethods: apigateway.Cors.ALL_METHODS
+      // })
 
     }
 
@@ -508,7 +522,7 @@ export class DesProcessStack extends cdk.Stack {
           "TABLE_NAME": table.tableName,
           "ROLE_SES": "DES-2023-ROLE-SES"
         },
-        logRetention: cdk.aws_logs.RetentionDays.ONE_WEEK
+        logRetention: cdk.aws_logs.RetentionDays.ONE_DAY
       });
 
     }
@@ -546,7 +560,7 @@ export class DesProcessStack extends cdk.Stack {
         environment:{
           "TABLE_NAME": table.tableName
         },
-        logRetention: cdk.aws_logs.RetentionDays.ONE_WEEK
+        logRetention: cdk.aws_logs.RetentionDays.ONE_DAY
       });
 
     }
@@ -584,7 +598,7 @@ export class DesProcessStack extends cdk.Stack {
         environment:{
           "TABLE_NAME": table.tableName
         },
-        logRetention: cdk.aws_logs.RetentionDays.ONE_WEEK
+        logRetention: cdk.aws_logs.RetentionDays.ONE_DAY
       });
 
     }
@@ -658,7 +672,7 @@ export class DesProcessStack extends cdk.Stack {
           "TABLE_NAME": table.tableName,
           "QUEUE_URL": queue.queueUrl
         },
-        logRetention: cdk.aws_logs.RetentionDays.ONE_WEEK
+        logRetention: cdk.aws_logs.RetentionDays.ONE_DAY
       });
 
     }
@@ -682,7 +696,7 @@ export class DesProcessStack extends cdk.Stack {
           SSM_USERNAME: 'DES-2023-AUTHORIZER-USERNAME',
           SSM_PASSWORD: 'DES-2023-AUTHORIZER-PASSWORD'
         },
-        logRetention: cdk.aws_logs.RetentionDays.ONE_WEEK
+        logRetention: cdk.aws_logs.RetentionDays.ONE_DAY
       });
   
       lambdaAuthorizerFunction.addToRolePolicy(ssmPermission)
@@ -731,7 +745,7 @@ export class DesProcessStack extends cdk.Stack {
 
       return new lambda.Function(this, `ConnectionsWsLambda${suffixDeveloper}`, {
         functionName: `ConnectionsWsLambda${suffixDeveloper}`,
-        runtime: lambda.Runtime.NODEJS_16_X, 
+        runtime: lambda.Runtime.NODEJS_18_X, 
         code: lambda.Code.fromAsset('lambda/web-socket/connected'),
         handler: 'wsConnections.handler',
         role: lambdaConnectionsWsRole,
@@ -739,7 +753,7 @@ export class DesProcessStack extends cdk.Stack {
           "TABLE_NAME": table.tableName,
           "ARN_LAMBDA": LambdaForStatus.functionArn
         },
-        logRetention: cdk.aws_logs.RetentionDays.ONE_WEEK
+        logRetention: cdk.aws_logs.RetentionDays.ONE_DAY
       });
       
     }
@@ -768,14 +782,14 @@ export class DesProcessStack extends cdk.Stack {
 
       return new lambda.Function(this, `DisconnectionsWsLambda${suffixDeveloper}`, {
         functionName: `DisconnectionsWsLambda${suffixDeveloper}`,
-        runtime: lambda.Runtime.NODEJS_16_X, 
+        runtime: lambda.Runtime.NODEJS_18_X, 
         code: lambda.Code.fromAsset('lambda/web-socket/disconnected'),
         handler: 'disconnectedLambda.handler',
         role: lambdaDisconnectionsWsRole,
         environment:{
           "TABLE_NAME": table.tableName,
         },
-        logRetention: cdk.aws_logs.RetentionDays.ONE_WEEK
+        logRetention: cdk.aws_logs.RetentionDays.ONE_DAY
       });
       
     }
@@ -995,8 +1009,8 @@ export class DesProcessStack extends cdk.Stack {
           `${tableConnections.tableArn}/*`,
           `${tableStatus.tableArn}`,
           `${tableStatus.tableArn}/*`,
-          'arn:aws:dynamodb:eu-west-1:575492523783:table/table-des-yleon',
-          'arn:aws:dynamodb:eu-west-1:575492523783:table/table-des-yleon/*',
+          'arn:aws:dynamodb:eu-west-1:575492523783:table/table-des',
+          'arn:aws:dynamodb:eu-west-1:575492523783:table/table-des/*',
           "arn:aws:execute-api:*:*:*"
         ]
       });
@@ -1010,7 +1024,7 @@ export class DesProcessStack extends cdk.Stack {
           "arn:aws:s3:::aws-athena-query-results-*",
           "arn:aws:s3:::athena-results-initium-des/*",
           "arn:aws:s3:::athena-results-initium-des",
-          "arn:aws:s3:::des-data-initium/data_des_yleon/*",
+          "arn:aws:s3:::des-data-initium/data_des/*",
           "arn:aws:s3:::des-data-initium"
         ]
       })
@@ -1041,7 +1055,7 @@ export class DesProcessStack extends cdk.Stack {
 
       return  new lambda.Function(this, `getStatusLambda${suffixDeveloper}`, {
         functionName: `getStatusLambda${suffixDeveloper}`,
-        runtime: lambda.Runtime.NODEJS_16_X, 
+        runtime: lambda.Runtime.NODEJS_18_X, 
         code: lambda.Code.fromAsset('lambda/web-socket/default'),
         handler: 'getStatusLambda.handler',
         timeout: cdk.Duration.seconds(30),
@@ -1117,7 +1131,7 @@ export class DesProcessStack extends cdk.Stack {
         environment: {
           "PUBLIC_BUCKET": props.bucketImagesPublicName
         },
-        logRetention: cdk.aws_logs.RetentionDays.ONE_WEEK
+        logRetention: cdk.aws_logs.RetentionDays.ONE_DAY
       });
 
     }
@@ -1169,7 +1183,7 @@ export class DesProcessStack extends cdk.Stack {
           "IDENTIFY": "DES-2023-IA-TOON-IDENTIFY",
           "PUBLIC_BUCKET": props.bucketImagesPublicName
         },
-        logRetention: cdk.aws_logs.RetentionDays.ONE_WEEK
+        logRetention: cdk.aws_logs.RetentionDays.ONE_DAY
       });
 
     }
@@ -1207,7 +1221,7 @@ export class DesProcessStack extends cdk.Stack {
           "PROMPT": "DES-2023-IA-TOON-PROMPT",
           "IMAGE_WEIGHT": "DES-2023-IA-TOON-IMAGE-WEIGHT"
         },
-        logRetention: cdk.aws_logs.RetentionDays.ONE_WEEK
+        logRetention: cdk.aws_logs.RetentionDays.ONE_DAY
       });
 
     }
@@ -1243,7 +1257,7 @@ export class DesProcessStack extends cdk.Stack {
           "TOKEN": "DES-2023-IA-TOON-TOKEN",
           "IDENTIFY": "DES-2023-IA-TOON-IDENTIFY"
         },
-        logRetention: cdk.aws_logs.RetentionDays.ONE_WEEK
+        logRetention: cdk.aws_logs.RetentionDays.ONE_DAY
       });
 
     }
@@ -1311,7 +1325,7 @@ export class DesProcessStack extends cdk.Stack {
           "ROLE_SES": "DES-2023-ROLE-SES",
           "PUBLIC_BUCKET": props.bucketImagesPublicName
         },
-        logRetention: cdk.aws_logs.RetentionDays.ONE_WEEK
+        logRetention: cdk.aws_logs.RetentionDays.ONE_DAY
       });
 
     }
@@ -1377,7 +1391,7 @@ export class DesProcessStack extends cdk.Stack {
           "TABLE_NAME": table.tableName,
           "ROLE_SES": "DES-2023-ROLE-SES"
         },
-        logRetention: cdk.aws_logs.RetentionDays.ONE_WEEK
+        logRetention: cdk.aws_logs.RetentionDays.ONE_DAY
       });
 
     }
