@@ -832,7 +832,7 @@ export class DesProcessStack extends cdk.Stack {
     
         return new lambda.Function(this, `ProcessRekognitionDesHandler${suffixDeveloper}`, {
           functionName: `ProcessRekognitionDes${suffixDeveloper}`,
-          runtime: lambda.Runtime.NODEJS_16_X,    // execution environment
+          runtime: lambda.Runtime.NODEJS_18_X,    // execution environment
           code: lambda.Code.fromAsset('lambda/rekognition'),  // code loaded from "lambda" directory
           handler: 'process-image-rekognition.handler',         // file is "upload-image", function is "handler"
           role: lambdaImageProcessRekognitionRole,
@@ -1055,7 +1055,7 @@ export class DesProcessStack extends cdk.Stack {
 
       return  new lambda.Function(this, `getStatusLambda${suffixDeveloper}`, {
         functionName: `getStatusLambda${suffixDeveloper}`,
-        runtime: lambda.Runtime.NODEJS_18_X, 
+        runtime: lambda.Runtime.NODEJS_16_X, 
         code: lambda.Code.fromAsset('lambda/web-socket/default'),
         handler: 'getStatusLambda.handler',
         timeout: cdk.Duration.seconds(30),

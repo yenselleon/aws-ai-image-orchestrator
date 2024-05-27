@@ -5,6 +5,7 @@ import {
   RemovalPolicy
 } from 'aws-cdk-lib';
 import { Construct } from 'constructs';
+import * as iam from 'aws-cdk-lib/aws-iam';
 
 interface BucketStackProps extends StackProps {
   bucketImagesName: string,
@@ -36,14 +37,28 @@ export class BucketStack extends Stack {
       removalPolicy: RemovalPolicy.RETAIN
     });
 
-    new s3.Bucket(this, `${props.bucketImagesPublicName}${suffixDeveloper}`, {
+    const publicBucket = new s3.Bucket(this, `${props.bucketImagesPublicName}${suffixDeveloper}`, {
       bucketName: `${props.bucketImagesPublicName}${suffixDeveloper}`,
       publicReadAccess: true,
       blockPublicAccess: s3.BlockPublicAccess.BLOCK_ACLS,
       encryption: s3.BucketEncryption.S3_MANAGED,
       enforceSSL: true,
-      removalPolicy: RemovalPolicy.RETAIN
+      removalPolicy: RemovalPolicy.RETAIN,
+      
     });
+
+    const publickBucketPermission = new iam.PolicyStatement({
+      sid: "PublicRead",
+      principals: [ new iam.AnyPrincipal],
+      actions: [
+        "s3:GetObject", 
+      ],
+      effect: iam.Effect.ALLOW,
+      resources: [`arn:aws:s3:::${props.bucketImagesPublicName}${suffixDeveloper}/*`],
+    })
+  
+
+    publicBucket.addToResourcePolicy(publickBucketPermission)
 
   }
 }

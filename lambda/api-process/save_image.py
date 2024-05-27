@@ -25,7 +25,7 @@ def lambda_handler(event, context):
     #     i = i + 1
 
     presigned_images = []
-    presigned_url = f"https://des-images-public-initium.s3.amazonaws.com/super_hero/{prefix.split("/")[-1]}_super_hero.png" #create_presigned_url(bucket_name=bucket, object_name=f"super_hero/{base_name}_super_hero_{str(i)}.png")
+    presigned_url = f"https://des-images-public-initium.s3.amazonaws.com/super_hero/{prefix.split("/")[-1].split(".png")[0]}_super_hero.png" #create_presigned_url(bucket_name=bucket, object_name=f"super_hero/{base_name}_super_hero_{str(i)}.png")
     presigned_images.append(presigned_url)
     event[f"prefix_superhero_{str(1)}"] = presigned_url
 

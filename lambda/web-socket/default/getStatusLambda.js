@@ -1,19 +1,84 @@
-// const AWS = require('aws-sdk');
-const { DynamoDBClient, ScanCommand  } = require ("@aws-sdk/client-dynamodb");
-const { ApiGatewayManagementApiClient, PostToConnectionCommand } = require("@aws-sdk/client-apigatewaymanagementapi");
-const { AthenaClient, StartQueryExecutionCommand, GetQueryExecutionCommand , GetQueryResultsCommand } = require("@aws-sdk/client-athena");
+const AWS = require('aws-sdk');
 
-// const athena = new AWS.Athena({ region: 'eu-west-1' });
+const dynamodb = new AWS.DynamoDB.DocumentClient();
+
+const athena = new AWS.Athena({ region: 'eu-west-1' });
 
 
 exports.handler = async () => {
 
 
-  const queryString = 'SELECT * FROM "des"."data_des";';
+  const queryString = `WITH tabla AS (
+    SELECT SUM(1) as total FROM "des"."data_des"
+),
+sector AS (
+    select sector, count(1) as cantidad FROM "des"."data_des" GROUP BY sector
+),
+age AS (
+    select age, count(1) as cantidad FROM "des"."data_des" GROUP BY age
+),
+emotion AS (
+    select emotion, count(1) as cantidad FROM "des"."data_des" GROUP BY emotion
+),
+gender AS (
+    select gender, count(1) as cantidad FROM "des"."data_des" GROUP BY gender
+),
+community AS (
+    select community, count(1) as cantidad FROM "des"."data_des" GROUP BY community
+),
+result_sector AS (
+SELECT
+    'sector' AS "type",
+    CAST(sector AS VARCHAR(50)) AS "label",
+    CAST(ROUND(((CAST(cantidad AS double) * CAST(100 AS double)) / CAST(total AS double)), 2) AS double) as percentage
+FROM sector, tabla
+),
+result_age AS (
+SELECT 
+    'age' AS "type",
+    CAST(age AS VARCHAR(50)) AS "label",
+    CAST(ROUND(((CAST(cantidad AS double) * CAST(100 AS double)) / CAST(total AS double)), 2) AS double) as percentage
+FROM age, tabla
+),
+result_emotion AS (
+SELECT 
+    'emotion' AS "type",
+    CAST(emotion AS VARCHAR(50)) AS "label",
+    CAST(ROUND(((CAST(cantidad AS double) * CAST(100 AS double)) / CAST(total AS double)), 2) AS double) as percentage
+FROM emotion, tabla
+),
+result_gender AS (
+SELECT 
+    'gender' AS "type",
+    CAST(gender AS VARCHAR(50)) AS "label",
+    CAST(ROUND(((CAST(cantidad AS double) * CAST(100 AS double)) / CAST(total AS double)), 2) AS double) as percentage
+FROM gender, tabla
+),
+result_community AS (
+SELECT 
+    'community' AS "type",
+    CAST(community AS VARCHAR(50)) AS "label",
+    CAST(ROUND(((CAST(cantidad AS double) * CAST(100 AS double)) / CAST(total AS double)), 2) AS double) as percentage
+FROM community, tabla
+)
+SELECT * FROM result_sector
+UNION ALL
+SELECT * FROM result_age
+UNION ALL
+SELECT * FROM result_emotion
+UNION ALL
+SELECT * FROM result_gender
+UNION ALL
+SELECT * FROM result_community
+UNION ALL 
+SELECT 
+    'total' "type"
+    , CAST('Personas' AS VARCHAR(50)) "label"
+    , CAST(SUM(total) AS double) percentage
+FROM tabla`;
   const endpoint = process.env.ENDPOINT;
   const tableName = process.env.TABLE_STATUS;
   const tableConnections = process.env.TABLE_CONNECTIONS;
-  
 
   const scanStatus = await runScan(tableName);
   
@@ -43,8 +108,6 @@ exports.handler = async () => {
 
 async function runScan(tableName) {
 
-  const client = new DynamoDBClient({});
-
   const params = {
     TableName: tableName,
     FilterExpression: '#photo_processed = :photo_processed_min',
@@ -56,22 +119,21 @@ async function runScan(tableName) {
 
     }
   };
-  const command = new ScanCommand(params)
-  const response = await client.send(command);
+
+
+  const response = await dynamodb.scan(params).promise();
   const items = response.Items;
 
   return items
 }
 
 async function ScanConnections(tableConnections) {
-  const client = new DynamoDBClient({});
 
   const params = {
     TableName: tableConnections
   };
 
-  const command = new ScanCommand(params)
-  const response = await client.send(command);
+  const response = await dynamodb.scan(params).promise();
   const items = response.Items;
 
   return items
@@ -79,20 +141,17 @@ async function ScanConnections(tableConnections) {
 
 async function broadcastMessage(message, endpoint, connections) {
 
-  const client = new ApiGatewayManagementApiClient({
+  const apigwManagementApi = new AWS.ApiGatewayManagementApi({
     apiVersion: '2018-11-29',
     endpoint: endpoint
   });
 
 
-  connections.map(async ({ connectionId }) => {
-    const input = {
-      ConnectionId: connectionId, 
-      Data: message
-    }
-    const command = new PostToConnectionCommand(input);
-    await client.send(command);
+  const promises = connections.map(async ({ connectionId }) => {
+    return apigwManagementApi.postToConnection({ ConnectionId: connectionId, Data: message }).promise();
   })
+
+  await Promise.all(promises);
 
 }
 
@@ -123,15 +182,8 @@ function groupByType(results) {
   return jsonResult;
 }
 
-function delay(number) {
-  return new Promise(resolve => setTimeout(resolve, number));
-}
- 
-
 // Función que ejecuta la consulta en Athena y devuelve los resultados en formato JSON
 async function executeAthenaQuery(queryString) {
-  const client = new AthenaClient({})
-
   const params = {
     QueryString: queryString,
     ResultConfiguration: {
@@ -140,50 +192,27 @@ async function executeAthenaQuery(queryString) {
   };
 
   try {
-    
-    const queryExecution = await StartQueryExecutionCommand(params);
-    const response = await client.send(queryExecution);
-    const queryExecutionId= response.QueryExecutionId
-    let data ; 
-    const waitForQuery = new GetQueryExecutionCommand(queryExecutionId)
-
-    while (true) {
-      const dataQuery = await client.send(waitForQuery)
-      
-      const queryStatus = dataQuery.QueryExecution.Status.State;
-  
+    const queryExecution = await athena.startQueryExecution(params).promise();
+    const queryExecutionId = queryExecution.QueryExecutionId;
+        
+    const waitForQuery = () => athena.getQueryExecution({ QueryExecutionId: queryExecutionId }).promise()
+    .then((data) => {
+      const queryStatus = data.QueryExecution.Status.State;
       if (queryStatus === 'SUCCEEDED') {
-        data = dataQuery
-        break;
+        return data;
       } else if (queryStatus === 'FAILED' || queryStatus === 'CANCELLED') {
         throw new Error(`La consulta ha fallado o ha sido cancelada. Estado: ${queryStatus}`);
-      } 
-      await delay(2000)
-    }
-    
-        
-    // const waitForQuery = () => athena.getQueryExecution({ QueryExecutionId: queryExecutionId }).promise()
-    // .then((data) => {
-    //   const queryStatus = data.QueryExecution.Status.State;
-    //   if (queryStatus === 'SUCCEEDED') {
-    //     return data;
-    //   } else if (queryStatus === 'FAILED' || queryStatus === 'CANCELLED') {
-    //     throw new Error(`La consulta ha fallado o ha sido cancelada. Estado: ${queryStatus}`);
-    //   } else {
-    //     return new Promise((resolve) => setTimeout(resolve, 2000)).then(waitForQuery);
-    //   }
-    // });
+      } else {
+        return new Promise((resolve) => setTimeout(resolve, 2000)).then(waitForQuery);
+      }
+    });
 
-  // await waitForQuery();
+  await waitForQuery();
 
-  // const queryResult = await athena.getQueryResults(resultParams).promise();
     const resultParams = {
       QueryExecutionId: queryExecutionId
     };
-
-    const queryResultCommand = new GetQueryResultsCommand(resultParams);
-    const queryResult = await client.send(queryResultCommand);
-
+    const queryResult = await athena.getQueryResults(resultParams).promise();
 
     const columns = queryResult.ResultSet.ResultSetMetadata.ColumnInfo;
     const rows = queryResult.ResultSet.Rows;
