@@ -69,8 +69,8 @@ def lambda_handler(event, context):
 
     model_id='stability.stable-diffusion-xl-v1'
 
-    prompt=""" Comic book art,  superman costume """
-    negative_prompt= """Ugly, duplicate, morbid, mutilated, out of frame, extra, disfigured, bad art, deformed, poorly drawn, extra limbs, close up, b&w, weird colors, blurry, watermark, weapon, cane, disfigured, extra limbs, watermark, weapon, cane, extra fingers, mutated hands, poorly drawn hands, bad proportions, extra limbs, gross proportions, malformed limbs, missing arms, extra arms, extra legs, mutated hands, fused fingers, too many fingers"""
+    prompt="""Using the same face as the person in the photo, using the same eyes color, using the same hair color and using the "comic-book" style_preset to create a full-body caped DC Comics superhero flying in New York City."""
+    negative_prompt= """Sad expressions, neutral expressions, ugly, duplicate, morbid, mutilated, out of frame, extra, disfigured, bad art, deformed, poorly drawn, extra limbs, close up, b&w, weird colors, blurry, watermark, weapon, cane, disfigured, extra limbs, watermark, weapon, cane, extra fingers, mutated hands, poorly drawn hands, bad proportions, extra limbs, gross proportions, malformed limbs, missing arms, extra arms, extra legs, mutated hands, fused fingers, too many fingers"""
     # Read reference image from file and encode as base64 strings.
 
     print("event", event)
@@ -114,9 +114,11 @@ def lambda_handler(event, context):
         }
     ],
     "init_image": init_image,
+    "cfg_scale": 28, 
     "style_preset": "comic-book",
-    "steps": 30,
-    "seed":2920152419
+    #"image_strength": 28.0,
+    "steps": 50,
+    "seed":1600000000
     })
 
     try:
