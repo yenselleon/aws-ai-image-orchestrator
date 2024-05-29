@@ -140,6 +140,8 @@ def lambda_handler(event, context):
         logger.error("A client error occurred: %s", message)
         print("A client error occured: " +
               format(message))
+              
+        event['message'] = message
         
         return {
         'statusCode': 400,
@@ -149,6 +151,8 @@ def lambda_handler(event, context):
         logger.error(err.message)
         print(err.message)
 
+        event['message'] = err.message
+        
         return {
         'statusCode': 400,
         'body': event

@@ -522,7 +522,7 @@ export class DesProcessStack extends cdk.Stack {
           "TABLE_NAME": table.tableName,
           "ROLE_SES": "DES-2023-ROLE-SES"
         },
-        logRetention: cdk.aws_logs.RetentionDays.ONE_DAY
+        logRetention: cdk.aws_logs.RetentionDays.ONE_WEEK
       });
 
     }
@@ -560,7 +560,7 @@ export class DesProcessStack extends cdk.Stack {
         environment:{
           "TABLE_NAME": table.tableName
         },
-        logRetention: cdk.aws_logs.RetentionDays.ONE_DAY
+        logRetention: cdk.aws_logs.RetentionDays.ONE_WEEK
       });
 
     }
@@ -598,7 +598,7 @@ export class DesProcessStack extends cdk.Stack {
         environment:{
           "TABLE_NAME": table.tableName
         },
-        logRetention: cdk.aws_logs.RetentionDays.ONE_DAY
+        logRetention: cdk.aws_logs.RetentionDays.ONE_WEEK
       });
 
     }
@@ -672,7 +672,7 @@ export class DesProcessStack extends cdk.Stack {
           "TABLE_NAME": table.tableName,
           "QUEUE_URL": queue.queueUrl
         },
-        logRetention: cdk.aws_logs.RetentionDays.ONE_DAY
+        logRetention: cdk.aws_logs.RetentionDays.ONE_WEEK
       });
 
     }
@@ -696,7 +696,7 @@ export class DesProcessStack extends cdk.Stack {
           SSM_USERNAME: 'DES-2023-AUTHORIZER-USERNAME',
           SSM_PASSWORD: 'DES-2023-AUTHORIZER-PASSWORD'
         },
-        logRetention: cdk.aws_logs.RetentionDays.ONE_DAY
+        logRetention: cdk.aws_logs.RetentionDays.ONE_WEEK
       });
   
       lambdaAuthorizerFunction.addToRolePolicy(ssmPermission)
@@ -753,7 +753,7 @@ export class DesProcessStack extends cdk.Stack {
           "TABLE_NAME": table.tableName,
           "ARN_LAMBDA": LambdaForStatus.functionArn
         },
-        logRetention: cdk.aws_logs.RetentionDays.ONE_DAY
+        logRetention: cdk.aws_logs.RetentionDays.ONE_WEEK
       });
       
     }
@@ -789,7 +789,7 @@ export class DesProcessStack extends cdk.Stack {
         environment:{
           "TABLE_NAME": table.tableName,
         },
-        logRetention: cdk.aws_logs.RetentionDays.ONE_DAY
+        logRetention: cdk.aws_logs.RetentionDays.ONE_WEEK
       });
       
     }
@@ -1137,7 +1137,7 @@ export class DesProcessStack extends cdk.Stack {
         environment: {
           "PUBLIC_BUCKET": props.bucketImagesPublicName
         },
-        logRetention: cdk.aws_logs.RetentionDays.ONE_DAY
+        logRetention: cdk.aws_logs.RetentionDays.ONE_WEEK
       });
 
     }
@@ -1189,7 +1189,7 @@ export class DesProcessStack extends cdk.Stack {
           "IDENTIFY": "DES-2023-IA-TOON-IDENTIFY",
           "PUBLIC_BUCKET": props.bucketImagesPublicName
         },
-        logRetention: cdk.aws_logs.RetentionDays.ONE_DAY
+        logRetention: cdk.aws_logs.RetentionDays.ONE_WEEK
       });
 
     }
@@ -1227,7 +1227,7 @@ export class DesProcessStack extends cdk.Stack {
           "PROMPT": "DES-2023-IA-TOON-PROMPT",
           "IMAGE_WEIGHT": "DES-2023-IA-TOON-IMAGE-WEIGHT"
         },
-        logRetention: cdk.aws_logs.RetentionDays.ONE_DAY
+        logRetention: cdk.aws_logs.RetentionDays.ONE_WEEK
       });
 
     }
@@ -1263,7 +1263,7 @@ export class DesProcessStack extends cdk.Stack {
           "TOKEN": "DES-2023-IA-TOON-TOKEN",
           "IDENTIFY": "DES-2023-IA-TOON-IDENTIFY"
         },
-        logRetention: cdk.aws_logs.RetentionDays.ONE_DAY
+        logRetention: cdk.aws_logs.RetentionDays.ONE_WEEK
       });
 
     }
@@ -1331,7 +1331,7 @@ export class DesProcessStack extends cdk.Stack {
           "ROLE_SES": "DES-2023-ROLE-SES",
           "PUBLIC_BUCKET": props.bucketImagesPublicName
         },
-        logRetention: cdk.aws_logs.RetentionDays.ONE_DAY
+        logRetention: cdk.aws_logs.RetentionDays.ONE_WEEK
       });
 
     }
@@ -1397,7 +1397,7 @@ export class DesProcessStack extends cdk.Stack {
           "TABLE_NAME": table.tableName,
           "ROLE_SES": "DES-2023-ROLE-SES"
         },
-        logRetention: cdk.aws_logs.RetentionDays.ONE_DAY
+        logRetention: cdk.aws_logs.RetentionDays.ONE_WEEK
       });
 
     }
