@@ -135,13 +135,21 @@ def lambda_handler(event, context):
     except ClientError as err:
         message=err.response["Error"]["Message"]
         logger.error("A client error occurred: %s", message)
-        
         print("A client error occured: " +
               format(message))
+        
+        return {
+        'statusCode': 400,
+        'body': event
+        }
     except ImageError as err:
         logger.error(err.message)
         print(err.message)
 
+        return {
+        'statusCode': 400,
+        'body': event
+        }
 
     
 

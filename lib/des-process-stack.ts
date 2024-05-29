@@ -1491,12 +1491,21 @@ export class DesProcessStack extends cdk.Stack {
         resultPath: "$",
       });
 
+      
+
       const applyIA1Process11 = new tasks.LambdaInvoke(this,`Inicio procesamiento imagen por IA Bedrock${suffixDeveloper}`, {
         lambdaFunction: LambdaIABedrock,
         inputPath: "$.Payload",
         outputPath: "$",
         resultPath: "$",   
       });
+
+      applyIA1Process11.addRetry({
+        backoffRate: 4,
+        maxAttempts: 2,
+        maxDelay: cdk.Duration.seconds(5),
+        jitterStrategy: sfn.JitterType.FULL,
+      })
 
       const choiceIa1Process12 = new sfn.Choice(this, `¿Error en procesamiento de imagen por Bedrock IA${suffixDeveloper}?`);
 
