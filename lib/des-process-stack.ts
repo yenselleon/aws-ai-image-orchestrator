@@ -1120,7 +1120,12 @@ export class DesProcessStack extends cdk.Stack {
       lambdaIa1Role.addToPolicy(s3_inline_policy_data_put);
       lambdaIa1Role.addToPolicy(bedrock_inline_policy_data_put);
 
-  
+      const awspillow_layer = lambda.LayerVersion.fromLayerVersionArn(
+        this,
+        `awsPillow${suffixDeveloper}`,
+        "arn:aws:lambda:eu-west-1:770693421928:layer:Klayers-p312-Pillow:2"
+      );
+
       return new lambda.Function(this, `IaBedrockDesHandler${suffixDeveloper}`, {
         functionName: `IaBedrockDes${suffixDeveloper}`,
         runtime: lambda.Runtime.PYTHON_3_12,
@@ -1128,6 +1133,7 @@ export class DesProcessStack extends cdk.Stack {
         handler: 'ia_bedrock.lambda_handler',
         role: lambdaIa1Role,
         timeout: cdk.Duration.seconds(80),
+        layers: [awspillow_layer],
         environment: {
           "PUBLIC_BUCKET": props.bucketImagesPublicName
         },
