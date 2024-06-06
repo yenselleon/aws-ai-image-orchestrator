@@ -1129,7 +1129,10 @@ export class DesProcessStack extends cdk.Stack {
         role: lambdaIa1Role,
         timeout: cdk.Duration.seconds(80),
         environment: {
-          "PUBLIC_BUCKET": props.bucketImagesPublicName
+          "PUBLIC_BUCKET": props.bucketImagesPublicName,
+          "REGION_NAME": "DES-2024-IA-BEDROCK-REGION-NAME",
+          "IDENTIFY": "DES-2024-IA-BEDROCK-IDENTIFY",
+          "PROMT": "DES-2024-IA-BEDROCK-PROMPT" 
         },
         logRetention: cdk.aws_logs.RetentionDays.ONE_DAY
       });

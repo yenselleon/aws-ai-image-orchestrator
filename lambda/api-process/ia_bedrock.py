@@ -12,6 +12,10 @@ import os
 from botocore.config import Config
 from util import upload_img
 from botocore.exceptions import ClientError
+from util import get_parameters
+REGION_NAME = os.environ['REGION_NAME']
+IDENTIFYUSER = os.environ['IDENTIFY']
+PROMPT = os.environ['PROMT']
 
 public_bucket = os.environ['PUBLIC_BUCKET']
 class ImageError(Exception):
@@ -19,18 +23,21 @@ class ImageError(Exception):
     def __init__(self, message):
         self.message = message
 
+region_name = get_parameters(REGION_NAME)
+identify = get_parameters(IDENTIFYUSER)
+prompt = get_parameters(PROMPT)
 
 logger = logging.getLogger(__name__)
 logging.basicConfig(level=logging.INFO)
 
 client_config = Config(
-    region_name = 'us-east-1',
+    region_name = region_name,
 )
 
 
 def generate_image(model_id, body):
 
-    logger.info("Generating image with SDXL model %s", model_id)
+    logger.info("Generating image with Amazon Titan Image Generator G1 model %s", model_id)
 
     bedrock = boto3.client(service_name='bedrock-runtime', config=client_config)
    
@@ -41,36 +48,40 @@ def generate_image(model_id, body):
         body=body, modelId=model_id, accept=accept, contentType=content_type
     )
     response_body = json.loads(response.get("body").read())
-    print(response_body['result'])
+    print(response_body)
 
-    base64_image = response_body.get("artifacts")[0].get("base64")
+
+    base64_image = response_body.get("images")[0]
     base64_bytes = base64_image.encode('ascii')
     image_bytes = base64.b64decode(base64_bytes)
 
-    finish_reason = response_body.get("artifacts")[0].get("finishReason")
+    finish_reason = response_body.get("error")
 
-    if finish_reason == 'ERROR' or finish_reason == 'CONTENT_FILTERED':
-        raise ImageError(f"Image generation error. Error code is {finish_reason}")
+    if finish_reason is not None:
+        raise ImageError(f"Image generation error. Error is {finish_reason}")
 
 
-    logger.info("Successfully generated image withvthe SDXL 1.0 model %s", model_id)
+    logger.info("Successfully generated image with Amazon Titan Image Generator G1 model %s", model_id)
 
     return image_bytes
 
 
 def lambda_handler(event, context):
     # TODO implement
+
+    
     
     """
-    Entrypoint for SDXL example.
+    Entrypoint for Amazon Titan Image Generator G1 example.
     """
 
     #logging.basicConfig(level = logging.INFO, format = "%(levelname)s: %(message)s")
 
-    model_id='stability.stable-diffusion-xl-v1'
+    model_id='amazon.titan-image-generator-v1'
 
-    prompt=""" Comic book art,  superman costume """
-    negative_prompt= """Ugly, duplicate, morbid, mutilated, out of frame, extra, disfigured, bad art, deformed, poorly drawn, extra limbs, close up, b&w, weird colors, blurry, watermark, weapon, cane, disfigured, extra limbs, watermark, weapon, cane, extra fingers, mutated hands, poorly drawn hands, bad proportions, extra limbs, gross proportions, malformed limbs, missing arms, extra arms, extra legs, mutated hands, fused fingers, too many fingers"""
+    #"""Funko pop figure of soccer of the man in the photo, wearing a shorts and t-shirts, using soccer uniform. Holding a soccer ball. Is a man with 38 years-old."""
+    #negative_prompt= """Sad expressions, neutral expressions, ugly, duplicate, morbid, mutilated, out of frame, extra, disfigured, bad art, deformed, poorly drawn, extra limbs, close up, b&w, weird colors, blurry, watermark, weapon, cane, disfigured, extra limbs, watermark, weapon, cane, extra fingers, mutated hands, poorly drawn hands, bad proportions, extra limbs, gross proportions, malformed limbs, missing arms, extra arms, extra legs, mutated hands, fused fingers, too many fingers"""
+    negative_prompt= """Sad and neutral expressions"""
     # Read reference image from file and encode as base64 strings.
 
     print("event", event)
@@ -103,20 +114,17 @@ def lambda_handler(event, context):
 
     # Create request body.
     body=json.dumps({
-        "text_prompts": [
-        {
-        "text": prompt,
-        "weight": 1
+        "taskType": "TEXT_IMAGE",
+        "textToImageParams": {
+            "text": prompt
         },
-        {
-        "text": negative_prompt,
-        "weight": -1
+        "imageGenerationConfig": {
+            "numberOfImages": 1,
+            "height": 1024,
+            "width": 1024,
+            "cfgScale": 8.0,
+            "seed": 0
         }
-    ],
-    "init_image": init_image,
-    "style_preset": "comic-book",
-    "steps": 30,
-    "seed":2920152419
     })
 
     try:
@@ -135,13 +143,25 @@ def lambda_handler(event, context):
     except ClientError as err:
         message=err.response["Error"]["Message"]
         logger.error("A client error occurred: %s", message)
-        
         print("A client error occured: " +
               format(message))
+              
+        event['message'] = message
+        
+        return {
+        'statusCode': 400,
+        'body': event
+        }
     except ImageError as err:
         logger.error(err.message)
         print(err.message)
 
+        event['message'] = err.message
+        
+        return {
+        'statusCode': 400,
+        'body': event
+        }
 
     
 
