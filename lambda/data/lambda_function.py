@@ -6,7 +6,10 @@ import awswrangler as wr
 import pandas as pd
 import json
 from os import environ
-    
+from botocore.exceptions import ClientError
+
+
+#return newprompt.replace('#gender#', gender).replace('#age#', str(age)).replace('#team#', team)
 
 def validate_catalog(glue_table_schema: dict, glue_table_partition_keys:dict):
     try:
@@ -54,6 +57,33 @@ def lambda_handler(event, context):
         "UNKNOWN":"DESCONOCIDO",
         "FEAR":"MIEDO"
     }
+
+    teams = {
+        "Alemania": "Germany",
+        "Austria": "Austria",
+        "Bélgica": "Belgium",
+        "Croacia": "Croatia",
+        "Chequia": "Czechia",
+        "Dinamarca": "Denmark",
+        "Inglaterra": "England",
+        "Francia": "France",
+        "Hungría": "Hungary",
+        "Italia": "Italy",
+        "Países Bajos": "Netherlands", 
+        "Portugal": "Portugal",
+        "Rumanía": "Romania",
+        "Escocia": "Scotland",
+        "Serbia": "Serbia",
+        "Eslovaquia": "Slovakia",
+        "Eslovenia": "Slovenia",
+        "España": "Spain",
+        "Suiza": "Swiss",
+        "Turquía": "Türkiye",
+        "Albania": "Albania",
+        "Grecia": "Greece",
+        "Macedonia del Norte": "North Macedonia",
+        "Malta": "malt",
+    }
     
     genders ={
         "Male": "Hombre",
@@ -78,6 +108,8 @@ def lambda_handler(event, context):
                 event["gender"] = gender
                 event["emotion"] = emotion
                 event["AgeRange"] = str(res["AgeRange"]["Low"])+" - "+str(res["AgeRange"]["High"])
+                event["age"] = age
+                event["team"] = teams[event["team"]]
 
                 row["age"] = age
                 row["emotion"] = emotion

@@ -27,12 +27,14 @@ region_name = get_parameters(REGION_NAME)
 identify = get_parameters(IDENTIFYUSER)
 prompt = get_parameters(PROMPT)
 
+
 logger = logging.getLogger(__name__)
 logging.basicConfig(level=logging.INFO)
 
 client_config = Config(
     region_name = region_name,
 )
+
 
 
 def generate_image(model_id, body):
@@ -48,12 +50,15 @@ def generate_image(model_id, body):
         body=body, modelId=model_id, accept=accept, contentType=content_type
     )
     response_body = json.loads(response.get("body").read())
+    base64_images = response_body.get("images")
     print(response_body)
 
-
-    base64_image = response_body.get("images")[0]
-    base64_bytes = base64_image.encode('ascii')
-    image_bytes = base64.b64decode(base64_bytes)
+    images_bytes = []
+    for image in base64_images:
+        base64_image = image
+        base64_bytes = base64_image.encode('ascii')
+        image_bytes = base64.b64decode(base64_bytes)
+        images_bytes.append(image_bytes)
 
     finish_reason = response_body.get("error")
 
@@ -63,13 +68,11 @@ def generate_image(model_id, body):
 
     logger.info("Successfully generated image with Amazon Titan Image Generator G1 model %s", model_id)
 
-    return image_bytes
+    return images_bytes
 
 
 def lambda_handler(event, context):
     # TODO implement
-
-    
     
     """
     Entrypoint for Amazon Titan Image Generator G1 example.
@@ -89,8 +92,9 @@ def lambda_handler(event, context):
     bucket_des_images= event["bucket"]
 
     prefix = event["prefix"]
-    
-    bucket_output_name="output-test-des"
+
+
+    team = event["team"]
     
     s3 = boto3.client("s3") 
     
@@ -105,7 +109,14 @@ def lambda_handler(event, context):
     image_resize.save(f'/tmp/{prefix.split("/")[-1]}')
     
     with open(f'/tmp/{prefix.split("/")[-1]}', "rb") as f:
-        init_image = base64.b64encode(f.read()).decode('utf8')
+        input_image = base64.b64encode(f.read()).decode('utf8')
+
+    #RES EVENT PARAMS#
+    res = event["res"][0]
+    gender = res["Gender"]["Value"]
+    age = event["age"]
+    newprompt = prompt.replace('#gender#', gender).replace('#age#', str(age)).replace('#team#', team)
+    print("newpromt", newprompt)
     
     #init_image = base64.b64encode(image_resize.read()).decode('utf8')
     
@@ -114,26 +125,31 @@ def lambda_handler(event, context):
 
     # Create request body.
     body=json.dumps({
-        "taskType": "TEXT_IMAGE",
-        "textToImageParams": {
-            "text": prompt
-        },
-        "imageGenerationConfig": {
-            "numberOfImages": 1,
-            "height": 1024,
-            "width": 1024,
-            "cfgScale": 8.0,
-            "seed": 0
-        }
-    })
+            "taskType": "IMAGE_VARIATION",
+            "imageVariationParams": {
+                "text": newprompt,
+                "negativeText": "bad quality, low resolution, cartoon",
+                "images": [input_image],
+		"similarityStrength": 0.7 # Range: 0.2 to 1.0
+            },
+            "imageGenerationConfig": {
+                "numberOfImages": 3,
+                "height": 512,
+                "width": 512,
+                "cfgScale": 8.0
+            }
+        })
 
     try:
         image_bytes=generate_image(model_id = model_id,
                                  body = body)
-                                 
+        i = 1
+        base_name = prefix.split("/")[-1].split(".png")[0]
+        for image in image_bytes:
+            upload_img(bucket_name=public_bucket, object_key=f"super_hero/{base_name}_super_hero_{str(i)}.png", file=image)
+            i = i + 1
+        #upload_img(bucket_name=public_bucket, object_key=f"super_hero/{prefix.split("/")[-1].split(".png")[0]}_super_hero.png", file=image_bytes)
 
-        upload_img(bucket_name=public_bucket, object_key=f"super_hero/{prefix.split("/")[-1].split(".png")[0]}_super_hero.png", file=image_bytes)
-        
         return {
         'statusCode': 200,
         'body': event

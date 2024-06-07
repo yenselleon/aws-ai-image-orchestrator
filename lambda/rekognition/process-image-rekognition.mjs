@@ -1,6 +1,8 @@
 import { RekognitionClient, DetectFacesCommand } from "@aws-sdk/client-rekognition"; 
+import { SSMClient, GetParameterCommand } from "@aws-sdk/client-ssm"; 
 import { count } from "console";
 const client = new RekognitionClient({ region: "eu-west-1" });
+const ssmClient = new SSMClient({ region: "eu-west-1" });
 
 export const handler = async(event) => {
 
@@ -8,6 +10,8 @@ export const handler = async(event) => {
     try{
         
       console.log(event);
+        const team = event["team"]
+        const age = event["team"]
 
         const params_ = {
               Image: {
@@ -21,6 +25,8 @@ export const handler = async(event) => {
             
         const command = new DetectFacesCommand(params_);
         const responseFaceDetection = await client.send(command);
+
+        
         
         const response = {
           statusCode: 200,
@@ -33,6 +39,7 @@ export const handler = async(event) => {
             rowid: event.rowid,
             name: event.name,
             email: event.email,
+            team: event.team,
             phone: event.phone,
             sector: event.sector,
             community: event.community,
@@ -50,7 +57,7 @@ export const handler = async(event) => {
             prefix_superhero_2: event.prefix_superhero_2,
             gender: event.gender,
             emotion: event.emotion,
-            AgeRange: event.AgeRange
+            AgeRange: event.AgeRange,
           },
         };
         console.log(responseFaceDetection.FaceDetails);

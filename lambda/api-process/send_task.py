@@ -9,7 +9,8 @@ keys_validation_list = [
     "email",
     "bucket",
     "prefix",
-    "superHeroName"
+    "superHeroName",
+    "team"
 ]
 
 def lambda_handler(event, context):

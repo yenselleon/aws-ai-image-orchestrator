@@ -16,6 +16,7 @@ def lambda_handler(event, context):
     body["sector"] = event["sector"]
     body["community"] = event["community"]
     body["company"] = event["company"]
+    body["team"] = event["team"]
 
     body["bucket"] = event["bucket"]
     body["prefix"] = event["prefix"]
