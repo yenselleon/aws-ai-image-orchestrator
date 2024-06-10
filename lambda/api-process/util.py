@@ -246,8 +246,7 @@ def send_email_super_hero(email, name, super_hero, urls, role_ses):
                                         <tr>
                                         <td style=" line-height: 29px ; color: black; font-size: 18px; ">
                                             <span
-                                            >Acá te dejamos la foto de tu transformación a Super
-                                            Héroe</span
+                                            >Acá te dejamos la foto de tu transformación a Funko pop</span
                                             >
                                         </td>
                                         </tr>
