@@ -59,30 +59,30 @@ def lambda_handler(event, context):
     }
 
     teams = {
+        "Albania": "Albania",
         "Alemania": "Germany",
         "Austria": "Austria",
         "Bélgica": "Belgium",
+        "Chequia": "Czech Republic",
         "Croacia": "Croatia",
-        "Chequia": "Czechia",
         "Dinamarca": "Denmark",
-        "Inglaterra": "England",
-        "Francia": "France",
-        "Hungría": "Hungary",
-        "Italia": "Italy",
-        "Países Bajos": "Netherlands", 
-        "Portugal": "Portugal",
-        "Rumanía": "Romania",
         "Escocia": "Scotland",
-        "Serbia": "Serbia",
         "Eslovaquia": "Slovakia",
         "Eslovenia": "Slovenia",
         "España": "Spain",
-        "Suiza": "Swiss",
-        "Turquía": "Türkiye",
-        "Albania": "Albania",
-        "Grecia": "Greece",
-        "Macedonia del Norte": "North Macedonia",
-        "Malta": "malt",
+        "Francia": "France",
+        "Georgia": "Georgia",
+        "Hungría": "Hungary",
+        "Inglaterra": "England",
+        "Italia": "Italy",
+        "Países Bajos": "Netherlands",
+        "Polonia": "Poland",
+        "Portugal": "Portugal",
+        "Rumanía": "Romania",
+        "Serbia": "Serbia",
+        "Suiza": "Switzerland",
+        "Turquía": "Turkey",
+        "Ucrania": "Ukraine"
     }
     
     genders ={
@@ -93,66 +93,66 @@ def lambda_handler(event, context):
     if event["status"]:
         
         if len(event["res"]) >= 1:
+           
+
+            res = event["res"][0]
+            row = {}
+            age = int(( int(res["AgeRange"]["High"]) + int(res["AgeRange"]["Low"]) ) / 2)
+            emotion = max(res["Emotions"], key=lambda x:x['Confidence'])
+            try:
+                emotion = emotions[emotion["Type"]]
+            except:
+                emotion = 'DESCONOCIDO'
+            gender = genders[res["Gender"]["Value"]]
+
+            event["gender"] = gender
+            event["emotion"] = emotion
+            event["AgeRange"] = str(res["AgeRange"]["Low"])+" - "+str(res["AgeRange"]["High"])
+            event["age"] = age
+            event["team"] = teams[event["team"]]
+
+            row["age"] = age
+            row["emotion"] = emotion
+            row["gender"] = gender
+            row["rowid"] = event["rowid"]
+            row["name"] = event["name"]
+            row["email"] = event["email"]
+            row["phone"] = event["phone"]
+            row["sector"] = event["sector"]
+            row["community"] = event["community"]
+            row["creation_date"] = event["creation_date"].split(" ")[0]
+            row["data"] = res
+
+            glue_table_schema={
+                "age": "int",
+                "emotion": "string", 
+                "gender": "string",
+                "name": "string",
+                "email": "string",
+                "phone": "string",
+                "sector": "string",
+                "community": "string",
+                "bucket": "string",
+                "prefix": "string",
+                "data": "json"
+            }
+            glue_table_partition_keys={"creation_date": "string", "rowid": "string"}
+
+            df = pd.DataFrame(data=[row])
             
-            for res in event["res"]:
-
-                row = {}
-                age = int(( int(res["AgeRange"]["High"]) + int(res["AgeRange"]["Low"]) ) / 2)
-                emotion = max(res["Emotions"], key=lambda x:x['Confidence'])
-                try:
-                    emotion = emotions[emotion["Type"]]
-                except:
-                    emotion = 'DESCONOCIDO'
-                gender = genders[res["Gender"]["Value"]]
-
-                event["gender"] = gender
-                event["emotion"] = emotion
-                event["AgeRange"] = str(res["AgeRange"]["Low"])+" - "+str(res["AgeRange"]["High"])
-                event["age"] = age
-                event["team"] = teams[event["team"]]
-
-                row["age"] = age
-                row["emotion"] = emotion
-                row["gender"] = gender
-                row["rowid"] = event["rowid"]
-                row["name"] = event["name"]
-                row["email"] = event["email"]
-                row["phone"] = event["phone"]
-                row["sector"] = event["sector"]
-                row["community"] = event["community"]
-                row["creation_date"] = event["creation_date"].split(" ")[0]
-                row["data"] = res
-
-                glue_table_schema={
-                    "age": "int",
-                    "emotion": "string", 
-                    "gender": "string",
-                    "name": "string",
-                    "email": "string",
-                    "phone": "string",
-                    "sector": "string",
-                    "community": "string",
-                    "bucket": "string",
-                    "prefix": "string",
-                    "data": "json"
-                }
-                glue_table_partition_keys={"creation_date": "string", "rowid": "string"}
-
-                df = pd.DataFrame(data=[row])
-                
-                validate_catalog(glue_table_schema, glue_table_partition_keys)
-                
-                
-                wr.s3.to_parquet(
-                    df=df,
-                    path=f"s3://{environ.get('DESTINATION_BUCKET')}/{environ.get('DESTINATION_PREFIX')}/",
-                    partition_cols=['creation_date', 'rowid'],
-                    dataset=True,
-                    database=environ.get('GLUE_DATABASE'),
-                    table=environ.get('GLUE_TABLE'),
-                    mode='overwrite_partitions',
-                    schema_evolution=True
-                )
+            validate_catalog(glue_table_schema, glue_table_partition_keys)
+            
+            
+            wr.s3.to_parquet(
+                df=df,
+                path=f"s3://{environ.get('DESTINATION_BUCKET')}/{environ.get('DESTINATION_PREFIX')}/",
+                partition_cols=['creation_date', 'rowid'],
+                dataset=True,
+                database=environ.get('GLUE_DATABASE'),
+                table=environ.get('GLUE_TABLE'),
+                mode='overwrite_partitions',
+                schema_evolution=True
+            )
 
     return {
         'statusCode': 200,

@@ -73,7 +73,7 @@ def generate_image(model_id, body):
 
 def lambda_handler(event, context):
     # TODO implement
-    
+    event = event["body"]
     """
     Entrypoint for Amazon Titan Image Generator G1 example.
     """

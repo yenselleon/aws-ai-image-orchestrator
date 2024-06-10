@@ -1598,45 +1598,55 @@ export class DesProcessStack extends cdk.Stack {
         resultPath: "$",   
       });
 
+      
       applyIA1Process11.addRetry({
         backoffRate: 4,
         maxAttempts: 2,
         maxDelay: cdk.Duration.seconds(5),
         jitterStrategy: sfn.JitterType.FULL,
       })
-
-      const choiceIa1Process12 = new sfn.Choice(this, `¿Error en procesamiento de imagen por Bedrock IA${suffixDeveloper}?`);
-
       
-
-      const waitReintentar14 = new sfn.Wait(this, `Reintento cartoon Bedrock${suffixDeveloper}`, {
-        time: sfn.WaitTime.duration(cdk.Duration.seconds(5))
+      const choiceIa1Process12 = new sfn.Choice(this, `¿Error en procesamiento de imagen por Bedrock IA${suffixDeveloper}?`);
+      
+      
+      
+      // const waitReintentar14 = new sfn.Wait(this, `Reintento cartoon Bedrock${suffixDeveloper}`, {
+      //   time: sfn.WaitTime.duration(cdk.Duration.seconds(5))
+      // });
+      
+      const applyIAContingencyPlanProcess11 = new tasks.LambdaInvoke(this,`Inicio procesamiento imagen por IA Bedrock Contingecy Plan${suffixDeveloper}`, {
+        lambdaFunction: LambdaIABedrockContingencyPlan,
+        inputPath: "$.Payload",
+        outputPath: "$",
+        resultPath: "$",   
       });
+
 
       const Fail = new sfn.Fail(this, 'Fail', {
         error: 'WorkflowFailure',
         cause: "Something went wrong",
       });
 
-      waitReintentar14.next(applyIA1Process11); //Descomentar para ciclo infinito
       //waitReintentar14.next(Fail);
-      choiceIa1Process12.otherwise(waitReintentar14);
-
-
+      choiceIa1Process12.otherwise(applyIAContingencyPlanProcess11);
+      
+      
       const choiceIa4Process20 = new sfn.Choice(this, `¿Esta lista la imagen${suffixDeveloper}?`);
       //choiceIa4Process19.when(sfn.Condition.numberEquals('$.Payload.statusCode', 200), choiceIa4Process20);
       //choiceIa4Process19.otherwise(waitReintentar14);
       
-
+      
       /* const waitReintentar21 = new sfn.Wait(this, `Espera imagen${suffixDeveloper}`, {
         time: sfn.WaitTime.duration(cdk.Duration.seconds(5))
       }); */
       /* choiceIa4Process20.when(sfn.Condition.numberEquals('$.Payload.continue', 1), waitReintentar21);
       waitReintentar21.next(applyIA3Process18); */
-
+      
       const passSaveImageProcess22_1= new sfn.Pass(this, `Filtrar Body paso 4${suffixDeveloper}`, {
         outputPath: "$.Payload.body",
       });
+
+      applyIAContingencyPlanProcess11.next(passSaveImageProcess22_1); //Descomentar para ciclo infinito
 
       choiceIa1Process12.when(sfn.Condition.numberEquals('$.Payload.statusCode', 200), passSaveImageProcess22_1);
 

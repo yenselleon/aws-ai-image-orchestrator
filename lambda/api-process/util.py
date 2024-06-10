@@ -226,12 +226,12 @@ def send_email_super_hero(email, name, super_hero, urls, role_ses):
                                 <tr>
                                     <td style="  width: 100% ; ">
                                     <table
-                                        style=" background: #FFFFFF; border-radius: 12px; padding: 24px ; text-align:center; margin: auto; border: 1px solid #F8C301 "
+                                        style=" background: #FFFFFF; border-radius: 12px; padding: 24px ; text-align:center; margin: auto; border: 1px solid #1334E3 "
                                     >
                                         <tr>
                                         <td>
                                             <img
-                                            src="https://des-images-public-initium.s3.eu-west-1.amazonaws.com/initium-logo.png"
+                                            src="https://des-images-public-initium.s3.eu-west-1.amazonaws.com/initium_logo.png"
                                             alt="imagen corporativa"
                                             />
                                         </td>
