@@ -1227,7 +1227,7 @@ export class DesProcessStack extends cdk.Stack {
           "PUBLIC_BUCKET": props.bucketImagesPublicName,
           "REGION_NAME": "DES-2024-IA-BEDROCK-REGION-NAME",
           "IDENTIFY": "DES-2024-IA-BEDROCK-IDENTIFY",
-          "PROMT": "DES-2024-IA-BEDROCK-PROMPT" 
+          "PROMT": "DES-2024-IA-BEDROCK-CONTINGENCY-PLAN-PROMPT" 
         },
         logRetention: cdk.aws_logs.RetentionDays.ONE_WEEK
       });

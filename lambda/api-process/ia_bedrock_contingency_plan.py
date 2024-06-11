@@ -148,6 +148,7 @@ def lambda_handler(event, context):
             i = i + 1
         #upload_img(bucket_name=public_bucket, object_key=f"super_hero/{prefix.split("/")[-1].split(".png")[0]}_super_hero.png", file=image_bytes)
 
+        event['message'] = "la imagen ha sido procesada correctamente"
         return {
         'statusCode': 200,
         'body': event
