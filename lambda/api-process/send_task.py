@@ -50,27 +50,27 @@ def lambda_handler(event, context):
 
             print("Row ", row)
             
-            if len(row) > 0:
+            # if len(row) > 0:
 
-                json_data = []
-                for item in row:
-                    json_item = {}
-                    for key, value in item.items():
-                        json_item[key] = list(value.values())[0]
-                    json_data.append(json_item)
+            #     json_data = []
+            #     for item in row:
+            #         json_item = {}
+            #         for key, value in item.items():
+            #             json_item[key] = list(value.values())[0]
+            #         json_data.append(json_item)
 
-                json_data = json_data[0]
+            #     json_data = json_data[0]
 
-                if json_data["photo_processed"] == 1:
+            #     if json_data["photo_processed"] == 1:
 
-                    return {
-                        "statusCode": 400,
-                        'headers': headers,
-                        "body": json.dumps({
-                            "status": False,
-                            "message":json.dumps("Ya ha participado anteriormente.")
-                        })
-                    }
+            #         return {
+            #             "statusCode": 400,
+            #             'headers': headers,
+            #             "body": json.dumps({
+            #                 "status": False,
+            #                 "message":json.dumps("Ya ha participado anteriormente.")
+            #             })
+            #         }
 
                 # else:
 
@@ -113,44 +113,44 @@ def lambda_handler(event, context):
                 #         })
                 #     }
 
-            else:
+            # else:
 
 
-                nowUTC  = datetime.utcnow()
-                nowSpain = nowUTC+timedelta(hours=1)
-                body["rowid"] = uuid
-                body["photo_processed"] = 1
-                body["name"] = ""
-                body["phone"] = ""
-                body["sector"] = ""
-                body["community"] = ""
-                body["company"] = ""
-                body["token"] = ""
-                body["status_process_id"] = 0
-                body["status_process_description"] = "No ha comenzado"
-                body["creation_date"] = nowSpain.strftime('%Y-%m-%d %H:%M:%S.%f')
-                body["bucket"] = 'des-images-initium'
-                body["prefix_original"] = create_presigned_url(bucket_name='des-images-initium', object_name=body["prefix"])
-                body["prefix_superhero_1"] = ""
-                body["prefix_superhero_2"] = ""
-                body["gender"] = ""
-                body["emotion"] = ""
-                body["AgeRange"] = ""
+            nowUTC  = datetime.utcnow()
+            nowSpain = nowUTC+timedelta(hours=1)
+            body["rowid"] = uuid
+            body["photo_processed"] = 1
+            body["name"] = ""
+            body["phone"] = ""
+            body["sector"] = ""
+            body["community"] = ""
+            body["company"] = ""
+            body["token"] = ""
+            body["status_process_id"] = 0
+            body["status_process_description"] = "No ha comenzado"
+            body["creation_date"] = nowSpain.strftime('%Y-%m-%d %H:%M:%S.%f')
+            body["bucket"] = 'des-images-initium'
+            body["prefix_original"] = create_presigned_url(bucket_name='des-images-initium', object_name=body["prefix"])
+            body["prefix_superhero_1"] = ""
+            body["prefix_superhero_2"] = ""
+            body["gender"] = ""
+            body["emotion"] = ""
+            body["AgeRange"] = ""
 
-                result_dynamo = put_dynamo(table_dynamo, body)
-                result_sqs = put_sqs(sqs_url, body)
+            result_dynamo = put_dynamo(table_dynamo, body)
+            result_sqs = put_sqs(sqs_url, body)
 
-                print("Resultado Insert Dynamo", result_dynamo)
-                print("Resultado Insert SQS", result_sqs)
+            print("Resultado Insert Dynamo", result_dynamo)
+            print("Resultado Insert SQS", result_sqs)
 
-                return {
-                    "statusCode": 200,
-                    'headers': headers,
-                    "body": json.dumps({
-                        "status": False,
-                        "message": json.dumps("Se ha enviado la foto correctamente.")
-                    })
-                }
+            return {
+                "statusCode": 200,
+                'headers': headers,
+                "body": json.dumps({
+                    "status": False,
+                    "message": json.dumps("Se ha enviado la foto correctamente.")
+                })
+            }
 
         else: 
 
