@@ -11,13 +11,13 @@
     - [x] Update `DesProcessStack` to use `StorageConstruct`.
 - [x] Task: Conductor - User Manual Verification 'Phase 1: Setup and Storage Extraction' (Protocol in workflow.md) 64499be
 
-## Phase 2: Messaging and Queues Extraction
+## Phase 2: Messaging and Queues Extraction [checkpoint: 03f197d]
 - [x] Task: Extract Messaging Resources (SQS, SNS) 0db7a93
     - [x] Create `lib/constructs/MessagingConstruct.ts`
     - [x] Move `createQueue`, `createSuccessSNS`, `createFailSNS` logic to `MessagingConstruct`.
     - [x] Expose queues and topics as public properties.
     - [x] Update `DesProcessStack` to use `MessagingConstruct`.
-- [ ] Task: Conductor - User Manual Verification 'Phase 2: Messaging and Queues Extraction' (Protocol in workflow.md)
+- [x] Task: Conductor - User Manual Verification 'Phase 2: Messaging and Queues Extraction' (Protocol in workflow.md) 03f197d
 
 ## Phase 3: Lambda Functions Extraction
 - [ ] Task: Extract Core Business Lambdas
