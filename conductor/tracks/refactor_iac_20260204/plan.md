@@ -41,10 +41,10 @@
     - [x] Move `createAPIGatewayPhotos`, `createS3Integration`, `addS3Endpoint`, `addMethodApiLambda` logic.
     - [x] Accept Lambdas as props.
     - [x] Update `DesProcessStack`.
-- [ ] Task: Extract WebSocket API Gateway
-    - [ ] Create `lib/constructs/WebSocketApiConstruct.ts`
-    - [ ] Move WebSocket creation, integration, routes, and deployment logic.
-    - [ ] Update `DesProcessStack`.
+- [x] Task: Extract WebSocket API Gateway 3af72a7
+    - [x] Create `lib/constructs/WebSocketApiConstruct.ts`
+    - [x] Move WebSocket creation, integration, routes, and deployment logic.
+    - [x] Update `DesProcessStack`.
 - [ ] Task: Conductor - User Manual Verification 'Phase 4: API Gateway Extraction' (Protocol in workflow.md)
 
 ## Phase 5: Workflow and Orchestration Extraction
