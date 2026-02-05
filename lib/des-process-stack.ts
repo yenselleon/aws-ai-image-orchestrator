@@ -20,6 +20,7 @@ import { StorageConstruct } from './constructs/StorageConstruct';
 import { MessagingConstruct } from './constructs/MessagingConstruct';
 import { CoreLambdas } from './constructs/lambdas/CoreLambdas';
 import { AiLambdas } from './constructs/lambdas/AiLambdas';
+import { UtilityLambdas } from './constructs/lambdas/UtilityLambdas';
 
 interface DesProcessStackProps extends cdk.StackProps {
   bucketImagesName: string,
@@ -88,17 +89,10 @@ export class DesProcessStack extends cdk.Stack {
         bucketDataName: props.bucketDataName
       });
 
-      const lambdaProcessRekognition = aiLambdas.lambdaProcessRekognition;
-      const lambdaProcessData = aiLambdas.lambdaProcessData;
-      const LambdaIABedrock = aiLambdas.lambdaIABedrock;
       const LambdaIABedrockContingencyPlan = aiLambdas.lambdaIABedrockContingencyPlan;
 
-      // const auth = this.createLambdaApiAuthorizer(suffixDeveloper);
-      //const LambdaIA2 = this.createLambdaIA2(props, cloudwatch_create_log_groups, suffixDeveloper);
-      //const LambdaIA3 = this.createLambdaIA3(cloudwatch_create_log_groups, suffixDeveloper);
-      //const LambdaIA4 = this.createLambdaIA4(cloudwatch_create_log_groups, suffixDeveloper);
-      const LambdaSavePhoto = this.createLambdaSavePhoto(props, cloudwatch_create_log_groups, arn_role_ses, suffixDeveloper);
-      const LambdaErrorPhoto = this.createLambdaErrorPhoto(dynamoTable, cloudwatch_create_log_groups, arn_role_ses, suffixDeveloper)
+      const LambdaSavePhoto = utilityLambdas.lambdaSavePhoto;
+      const LambdaErrorPhoto = utilityLambdas.lambdaErrorPhoto;
       
       
       /** End Lambda Functions */
@@ -121,9 +115,21 @@ export class DesProcessStack extends cdk.Stack {
       
       const WebSocketApi = this.createWebSocketApi(suffixDeveloper);
       
-      const LambdaForStatus =  this.createLambdaForGetStatus (connectionsTable, dynamoTable, cloudwatch_create_log_groups, suffixDeveloper,WebSocketApi);
-      const lambdaConnectionsWs = this.createLambdaForConnectionWS(connectionsTable, cloudwatch_create_log_groups, LambdaForStatus, suffixDeveloper);
-      const lambdaDeleteConnections = this.createLambdaForDeleteconnections(connectionsTable, cloudwatch_create_log_groups, suffixDeveloper)
+      const utilityLambdas = new UtilityLambdas(this, 'UtilityLambdas', {
+        tableDes: dynamoTable,
+        tableConnections: connectionsTable,
+        cloudwatchPolicy: cloudwatch_create_log_groups,
+        arnRoleSes: arn_role_ses,
+        suffixDeveloper: suffixDeveloper,
+        bucketImagesName: props.bucketImagesName,
+        bucketImagesPublicName: props.bucketImagesPublicName,
+        websocketApiId: WebSocketApi.ref
+      });
+
+      const LambdaForStatus = utilityLambdas.lambdaGetStatus;
+      const lambdaConnectionsWs = utilityLambdas.lambdaConnectionsWs;
+      const lambdaDeleteConnections = utilityLambdas.lambdaDeleteConnections;
+      const auth = utilityLambdas.authorizer;
 
       const roleToinvokeLambdaWs = this.createPermissonToInvokeLambda(LambdaForStatus, lambdaConnectionsWs, lambdaDeleteConnections, suffixDeveloper);
 
@@ -465,126 +471,9 @@ export class DesProcessStack extends cdk.Stack {
 
     /******************************************************/
     /******************************************************/
-    /*********** START LAMBDA FUNCTIONS *******************/
+    /*********** START SQS FUNCTIONS **********************/
     /******************************************************/
     /******************************************************/
-
-    private createLambdaApiAuthorizer(suffixDeveloper: string){
-
-      const ssmPermission = new iam.PolicyStatement({
-        actions: ["ssm:GetParameter"],
-        effect: iam.Effect.ALLOW,
-        resources: ['*'],
-      })
-  
-      const lambdaAuthorizerFunction = new lambda.Function(this, `api-lambda-authorizer-des${suffixDeveloper}`, {
-        runtime: lambda.Runtime.NODEJS_18_X,
-        memorySize: 128,
-        timeout: cdk.Duration.seconds(5),
-        handler: 'app.handler',
-        code: lambda.Code.fromAsset('lambda/authorizer'),
-        functionName: `api-lambda-authorizer-des${suffixDeveloper}`,
-        environment: {
-          SSM_USERNAME: 'DES-2023-AUTHORIZER-USERNAME',
-          SSM_PASSWORD: 'DES-2023-AUTHORIZER-PASSWORD'
-        },
-        logRetention: cdk.aws_logs.RetentionDays.ONE_WEEK
-      });
-  
-      lambdaAuthorizerFunction.addToRolePolicy(ssmPermission)
-  
-      return new apigateway.RequestAuthorizer(this, `Authorizer${suffixDeveloper}`, {
-        handler: lambdaAuthorizerFunction,
-        identitySources: [apigateway.IdentitySource.header('Authorization')],
-        authorizerName: `Authorizer${suffixDeveloper}`,
-        resultsCacheTtl: cdk.Duration.hours(1)
-      });
-      
-    }
-
-    private  createLambdaForConnectionWS(table: dynamodb.Table, cloudwatch: iam.PolicyStatement, LambdaForStatus: lambda.Function , suffixDeveloper: string) {
-
-      const lambdaConnectionsWsRole = new iam.Role(this, `lambda-role-ws-connections-des-handler${suffixDeveloper}`, {
-        assumedBy: new iam.ServicePrincipal('lambda.amazonaws.com'),
-        roleName: `lambda-role-ws-connections-des-handler${suffixDeveloper}`,
-        description: 'Rol para función lambda que crea un nuevo item con la connection del websocket.',
-      });
-
-      const dynamo_put_item_policy = new iam.PolicyStatement({
-        effect: iam.Effect.ALLOW,
-        actions:[
-          'dynamodb:PutItem'
-        ],
-        resources:[
-            `${table.tableArn}`,
-            `${table.tableArn}/*`
-        ]
-      });
-
-      const lambda_policy = new iam.PolicyStatement({
-        effect: iam.Effect.ALLOW,
-        actions:[
-          'lambda:*'
-        ],
-        resources:[
-            `${LambdaForStatus.functionArn}`
-        ]
-      });
-
-      lambdaConnectionsWsRole.addToPolicy(dynamo_put_item_policy);
-      lambdaConnectionsWsRole.addToPolicy(lambda_policy);
-      lambdaConnectionsWsRole.addToPolicy(cloudwatch);
-
-      return new lambda.Function(this, `ConnectionsWsLambda${suffixDeveloper}`, {
-        functionName: `ConnectionsWsLambda${suffixDeveloper}`,
-        runtime: lambda.Runtime.NODEJS_18_X, 
-        code: lambda.Code.fromAsset('lambda/web-socket/connected'),
-        handler: 'wsConnections.handler',
-        role: lambdaConnectionsWsRole,
-        environment:{
-          "TABLE_NAME": table.tableName,
-          "ARN_LAMBDA": LambdaForStatus.functionArn
-        },
-        logRetention: cdk.aws_logs.RetentionDays.ONE_WEEK
-      });
-      
-    }
-
-    private createLambdaForDeleteconnections(table: dynamodb.Table, cloudwatch: iam.PolicyStatement, suffixDeveloper: string) {
-
-      const lambdaDisconnectionsWsRole = new iam.Role(this, `lambda-role-ws-disconnect-des-handler${suffixDeveloper}`, {
-        assumedBy: new iam.ServicePrincipal('lambda.amazonaws.com'),
-        roleName: `lambda-role-ws-disconnect-des-handler${suffixDeveloper}`,
-        description: 'Rol para función lambda que elimina un item con la connection del websocket.',
-      });
-
-      const dynamo_delete_item_policy = new iam.PolicyStatement({
-        effect: iam.Effect.ALLOW,
-        actions:[
-          "dynamodb:DeleteItem"
-        ],
-        resources:[
-            `${table.tableArn}`,
-            `${table.tableArn}/*`
-        ]
-      });
-
-      lambdaDisconnectionsWsRole.addToPolicy(dynamo_delete_item_policy);
-      lambdaDisconnectionsWsRole.addToPolicy(cloudwatch);
-
-      return new lambda.Function(this, `DisconnectionsWsLambda${suffixDeveloper}`, {
-        functionName: `DisconnectionsWsLambda${suffixDeveloper}`,
-        runtime: lambda.Runtime.NODEJS_18_X, 
-        code: lambda.Code.fromAsset('lambda/web-socket/disconnected'),
-        handler: 'disconnectedLambda.handler',
-        role: lambdaDisconnectionsWsRole,
-        environment:{
-          "TABLE_NAME": table.tableName,
-        },
-        logRetention: cdk.aws_logs.RetentionDays.ONE_WEEK
-      });
-      
-    }
 
     
         
@@ -657,88 +546,12 @@ export class DesProcessStack extends cdk.Stack {
       
     }
 
-    private createLambdaForGetStatus(tableConnections:  dynamodb.Table, tableStatus: dynamodb.Table, cloudwatch: iam.PolicyStatement, suffixDeveloper: string, websocketApi: apigatewayv2.CfnApi){
-
-      const lambdaGetStatusRol = new iam.Role(this, `lambda-role-get-status-des-handler${suffixDeveloper}`, {
-        assumedBy: new iam.ServicePrincipal('lambda.amazonaws.com'),
-        roleName: `lambda-role-get-status-des${suffixDeveloper}`,
-        description: 'Rol para función lambda que busca el status de los usuarios en DynamoDB.',
-      });
-  
-      const dynamo_put_item_policy = new iam.PolicyStatement({
-        effect: iam.Effect.ALLOW,
-        actions:[
-          'dynamodb:Scan',
-          "execute-api:Invoke",
-          "execute-api:ManageConnections"
-        ],
-        resources: [
-          `${tableConnections.tableArn}`,
-          `${tableConnections.tableArn}/*`,
-          `${tableStatus.tableArn}`,
-          `${tableStatus.tableArn}/*`,
-          'arn:aws:dynamodb:eu-west-1:575492523783:table/table-des',
-          'arn:aws:dynamodb:eu-west-1:575492523783:table/table-des/*',
-          "arn:aws:execute-api:*:*:*"
-        ]
-      });
-
-      const athena_read_and_write_s3_policy = new iam.PolicyStatement({
-        effect: iam.Effect.ALLOW,
-        actions:[
-          "s3:*"
-        ],
-        resources:[
-          "arn:aws:s3:::aws-athena-query-results-*",
-          "arn:aws:s3:::athena-results-initium-des/*",
-          "arn:aws:s3:::athena-results-initium-des",
-          "arn:aws:s3:::des-data-initium/data_des/*",
-          "arn:aws:s3:::des-data-initium"
-        ]
-      })
-
-      const execute_athena_querys_policy = new iam.PolicyStatement({
-        effect: iam.Effect.ALLOW,
-        actions:[
-          "athena:*"
-        ],
-        resources:["*"]
-      })
-
-      const glue_policy = new iam.PolicyStatement({
-        effect: iam.Effect.ALLOW,
-        actions:[
-          "glue:*"
-        ],
-        resources:["*"]
-      })
-
-
-     lambdaGetStatusRol.addToPolicy(dynamo_put_item_policy);
-     lambdaGetStatusRol.addToPolicy(cloudwatch);
-     lambdaGetStatusRol.addToPolicy(athena_read_and_write_s3_policy);
-     lambdaGetStatusRol.addToPolicy(execute_athena_querys_policy);
-     lambdaGetStatusRol.addToPolicy(glue_policy);
-
-
-      return  new lambda.Function(this, `getStatusLambda${suffixDeveloper}`, {
-        functionName: `getStatusLambda${suffixDeveloper}`,
-        runtime: lambda.Runtime.NODEJS_16_X, 
-        code: lambda.Code.fromAsset('lambda/web-socket/default'),
-        handler: 'getStatusLambda.handler',
-        timeout: cdk.Duration.seconds(30),
-        role: lambdaGetStatusRol,
-        environment:{
-          "ENDPOINT": `https://${websocketApi.ref}.execute-api.${cdk.Aws.REGION}.amazonaws.com/dev`,
-          "TABLE_STATUS": tableStatus.tableName,
-          "TABLE_CONNECTIONS": tableConnections.tableName,
-          "GLUE_DATABASE": "des",
-          "GLUE_TABLE": `data_des${suffixDeveloper.replace('-','_')}`
-        }
-      });     
-    }
-
-    
+        /******************************************************/
+        /******************************************************/
+        /*********** START STATE MACHINE **********************/
+        /******************************************************/
+        /******************************************************/
+        
     
     private createLambdaIA2(props: DesProcessStackProps, cloudwatch: iam.PolicyStatement, suffixDeveloper: string){
 
@@ -860,140 +673,6 @@ export class DesProcessStack extends cdk.Stack {
         environment: {
           "TOKEN": "DES-2023-IA-TOON-TOKEN",
           "IDENTIFY": "DES-2023-IA-TOON-IDENTIFY"
-        },
-        logRetention: cdk.aws_logs.RetentionDays.ONE_WEEK
-      });
-
-    }
-
-    private createLambdaSavePhoto(props: DesProcessStackProps, cloudwatch: iam.PolicyStatement, arn_role_ses: string, suffixDeveloper: string){
-
-      const lambdaSavePhotoRole = new iam.Role(this, `lambda-role-save-photo-des-handler${suffixDeveloper}`, {
-        assumedBy: new iam.ServicePrincipal('lambda.amazonaws.com'),
-        roleName: `lambda-role-save-photo-des${suffixDeveloper}`,
-        description: 'Rol para función lambda que envía el prompt al proceso de IA.',
-        inlinePolicies: {
-          'AllowAssumeRoleAndSESSendEmail': new iam.PolicyDocument({
-            statements: [
-              new iam.PolicyStatement({
-                sid: 'AllowAssumeRole',
-                effect: iam.Effect.ALLOW,
-                actions: ['sts:AssumeRole'],
-                resources: [arn_role_ses]
-              }),
-              new iam.PolicyStatement({
-                sid: 'AllowSESSendEmail',
-                effect: iam.Effect.ALLOW,
-                actions: ['ses:SendEmail'],
-                resources: ['*']
-              })
-            ]
-          })
-        }
-      });
-      
-      const ssmPermission = new iam.PolicyStatement({
-        actions: [
-          "ssm:GetParameter", 
-          "ssm:GetParameters"
-        ],
-        effect: iam.Effect.ALLOW,
-        resources: ['*'],
-      });
-
-      const s3_inline_policy_data_put = new iam.PolicyStatement({
-        effect: iam.Effect.ALLOW,
-        actions: [
-            "s3:*"
-        ],
-        resources: [
-          `arn:aws:s3:::${props.bucketImagesName}`,
-          `arn:aws:s3:::${props.bucketImagesName}/*`,
-          `arn:aws:s3:::${props.bucketImagesPublicName}`,
-          `arn:aws:s3:::${props.bucketImagesPublicName}/*`
-        ]
-      });
-
-      lambdaSavePhotoRole.addToPolicy(cloudwatch);
-      lambdaSavePhotoRole.addToPolicy(ssmPermission);
-      lambdaSavePhotoRole.addToPolicy(s3_inline_policy_data_put);
-  
-      return new lambda.Function(this, `SavePhotoDesHandler${suffixDeveloper}`, {
-        functionName: `SavePhotoDes${suffixDeveloper}`,
-        runtime: lambda.Runtime.PYTHON_3_12,
-        code: lambda.Code.fromAsset('lambda/api-process'),
-        handler: 'save_image.lambda_handler',
-        role: lambdaSavePhotoRole,
-        timeout: cdk.Duration.seconds(80),
-        environment:{
-          "ROLE_SES": "DES-2023-ROLE-SES",
-          "PUBLIC_BUCKET": props.bucketImagesPublicName
-        },
-        logRetention: cdk.aws_logs.RetentionDays.ONE_WEEK
-      });
-
-    }
-
-    private createLambdaErrorPhoto(table: dynamodb.Table, cloudwatch: iam.PolicyStatement, arn_role_ses: string, suffixDeveloper: string){
-
-      const lambdaErrorPhotoRole = new iam.Role(this, `lambda-role-error-photo-des-handler${suffixDeveloper}`, {
-        assumedBy: new iam.ServicePrincipal('lambda.amazonaws.com'),
-        roleName: `lambda-role-error-photo-des${suffixDeveloper}`,
-        description: 'Rol para función lambda que envía el prompt al proceso de IA.',
-        inlinePolicies: {
-          'AllowAssumeRoleAndSESSendEmail': new iam.PolicyDocument({
-            statements: [
-              new iam.PolicyStatement({
-                sid: 'AllowAssumeRole',
-                effect: iam.Effect.ALLOW,
-                actions: ['sts:AssumeRole'],
-                resources: [arn_role_ses]
-              }),
-              new iam.PolicyStatement({
-                sid: 'AllowSESSendEmail',
-                effect: iam.Effect.ALLOW,
-                actions: ['ses:SendEmail'],
-                resources: ['*']
-              })
-            ]
-          })
-        }
-      });
-      
-      const dynamo_put_item_policy = new iam.PolicyStatement({
-        effect: iam.Effect.ALLOW,
-        actions:[
-          'dynamodb:PutItem','dynamodb:Query', 'dynamodb:Scan', 'dynamodb:GetItem', 'dynamodb:BatchGetItem'
-        ],
-        resources:[
-            `${table.tableArn}`,
-            `${table.tableArn}/*`
-        ]
-      });
-
-      const ssmPermission = new iam.PolicyStatement({
-        actions: [
-          "ssm:GetParameter", 
-          "ssm:GetParameters"
-        ],
-        effect: iam.Effect.ALLOW,
-        resources: ['*'],
-      });
-
-      lambdaErrorPhotoRole.addToPolicy(cloudwatch);
-      lambdaErrorPhotoRole.addToPolicy(ssmPermission);
-      lambdaErrorPhotoRole.addToPolicy(dynamo_put_item_policy);
-  
-      return new lambda.Function(this, `ErrorPhotoDesHandler${suffixDeveloper}`, {
-        functionName: `ErrorPhotoDes${suffixDeveloper}`,
-        runtime: lambda.Runtime.PYTHON_3_9,
-        code: lambda.Code.fromAsset('lambda/api-process'),
-        handler: 'error_photo.lambda_handler',
-        role: lambdaErrorPhotoRole,
-        timeout: cdk.Duration.seconds(80),
-        environment:{
-          "TABLE_NAME": table.tableName,
-          "ROLE_SES": "DES-2023-ROLE-SES"
         },
         logRetention: cdk.aws_logs.RetentionDays.ONE_WEEK
       });
