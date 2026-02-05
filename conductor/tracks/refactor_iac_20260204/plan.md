@@ -1,0 +1,65 @@
+# Implementation Plan - Refactor IaC
+
+## Phase 1: Setup and Storage Extraction
+- [ ] Task: Create constructs directory structure
+    - [ ] Create directory `lib/constructs`
+    - [ ] Create directory `lib/constructs/lambdas`
+- [ ] Task: Extract Storage Resources (DynamoDB)
+    - [ ] Create `lib/constructs/StorageConstruct.ts`
+    - [ ] Move `createDynamoTable` and `createDynamoTableConnections` logic to `StorageConstruct`.
+    - [ ] Expose tables as public readonly properties.
+    - [ ] Update `DesProcessStack` to use `StorageConstruct`.
+- [ ] Task: Conductor - User Manual Verification 'Phase 1: Setup and Storage Extraction' (Protocol in workflow.md)
+
+## Phase 2: Messaging and Queues Extraction
+- [ ] Task: Extract Messaging Resources (SQS, SNS)
+    - [ ] Create `lib/constructs/MessagingConstruct.ts`
+    - [ ] Move `createQueue`, `createSuccessSNS`, `createFailSNS` logic to `MessagingConstruct`.
+    - [ ] Expose queues and topics as public properties.
+    - [ ] Update `DesProcessStack` to use `MessagingConstruct`.
+- [ ] Task: Conductor - User Manual Verification 'Phase 2: Messaging and Queues Extraction' (Protocol in workflow.md)
+
+## Phase 3: Lambda Functions Extraction
+- [ ] Task: Extract Core Business Lambdas
+    - [ ] Create `lib/constructs/lambdas/CoreLambdas.ts`
+    - [ ] Move `createLambdaRegistry`, `createLambdaVerifyToken`, `createLambdaUpdateRow`, `createLambdaSendTask` to `CoreLambdas`.
+    - [ ] Ensure proper dependency injection (Tables, Queues, Roles).
+    - [ ] Update `DesProcessStack`.
+- [ ] Task: Extract AI/ML Lambdas
+    - [ ] Create `lib/constructs/lambdas/AiLambdas.ts`
+    - [ ] Move Rekognition, Bedrock, and other AI-related lambda creation logic.
+    - [ ] Update `DesProcessStack`.
+- [ ] Task: Extract WebSocket & Utility Lambdas
+    - [ ] Create `lib/constructs/lambdas/WebSocketLambdas.ts` or `UtilityLambdas.ts`.
+    - [ ] Move remaining lambdas (`createLambdaForGetStatus`, `createLambdaForConnectionWS`, etc.).
+    - [ ] Update `DesProcessStack`.
+- [ ] Task: Conductor - User Manual Verification 'Phase 3: Lambda Functions Extraction' (Protocol in workflow.md)
+
+## Phase 4: API Gateway Extraction
+- [ ] Task: Extract REST API Gateway
+    - [ ] Create `lib/constructs/RestApiConstruct.ts`
+    - [ ] Move `createAPIGatewayPhotos`, `createS3Integration`, `addS3Endpoint`, `addMethodApiLambda` logic.
+    - [ ] Accept Lambdas as props.
+    - [ ] Update `DesProcessStack`.
+- [ ] Task: Extract WebSocket API Gateway
+    - [ ] Create `lib/constructs/WebSocketApiConstruct.ts`
+    - [ ] Move WebSocket creation, integration, routes, and deployment logic.
+    - [ ] Update `DesProcessStack`.
+- [ ] Task: Conductor - User Manual Verification 'Phase 4: API Gateway Extraction' (Protocol in workflow.md)
+
+## Phase 5: Workflow and Orchestration Extraction
+- [ ] Task: Extract Step Functions and EventBridge
+    - [ ] Create `lib/constructs/WorkflowConstruct.ts`
+    - [ ] Move `stateMachineDes`, `createLambdaExecutionSF`, and CloudWatch alarm logic.
+    - [ ] Move EventBridge rules.
+    - [ ] Update `DesProcessStack`.
+- [ ] Task: Conductor - User Manual Verification 'Phase 5: Workflow and Orchestration Extraction' (Protocol in workflow.md)
+
+## Phase 6: Final Cleanup and Verification
+- [ ] Task: Final Code Cleanup
+    - [ ] Remove unused imports and commented-out code in `lib/des-process-stack.ts`.
+    - [ ] Ensure all new constructs follow the project's style guide.
+- [ ] Task: Verify Refactor
+    - [ ] Run `npm run build` to ensure compilation.
+    - [ ] Run `cdk synth` and check for errors.
+- [ ] Task: Conductor - User Manual Verification 'Phase 6: Final Cleanup and Verification' (Protocol in workflow.md)
