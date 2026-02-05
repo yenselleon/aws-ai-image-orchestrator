@@ -1,9 +1,9 @@
 # Implementation Plan - Refactor IaC
 
 ## Phase 1: Setup and Storage Extraction
-- [ ] Task: Create constructs directory structure
-    - [ ] Create directory `lib/constructs`
-    - [ ] Create directory `lib/constructs/lambdas`
+- [x] Task: Create constructs directory structure 858591b
+    - [x] Create directory `lib/constructs`
+    - [x] Create directory `lib/constructs/lambdas`
 - [ ] Task: Extract Storage Resources (DynamoDB)
     - [ ] Create `lib/constructs/StorageConstruct.ts`
     - [ ] Move `createDynamoTable` and `createDynamoTableConnections` logic to `StorageConstruct`.
