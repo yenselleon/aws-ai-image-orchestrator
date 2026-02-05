@@ -48,11 +48,11 @@
 - [x] Task: Conductor - User Manual Verification 'Phase 4: API Gateway Extraction' (Protocol in workflow.md) 2902610
 
 ## Phase 5: Workflow and Orchestration Extraction
-- [ ] Task: Extract Step Functions and EventBridge
-    - [ ] Create `lib/constructs/WorkflowConstruct.ts`
-    - [ ] Move `stateMachineDes`, `createLambdaExecutionSF`, and CloudWatch alarm logic.
-    - [ ] Move EventBridge rules.
-    - [ ] Update `DesProcessStack`.
+- [x] Task: Extract Step Functions and EventBridge a1d8f94
+    - [x] Create `lib/constructs/WorkflowConstruct.ts`
+    - [x] Move `stateMachineDes`, `createLambdaExecutionSF`, and CloudWatch alarm logic.
+    - [x] Move EventBridge rules.
+    - [x] Update `DesProcessStack`.
 - [ ] Task: Conductor - User Manual Verification 'Phase 5: Workflow and Orchestration Extraction' (Protocol in workflow.md)
 
 ## Phase 6: Final Cleanup and Verification
