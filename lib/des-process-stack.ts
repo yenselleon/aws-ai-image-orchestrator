@@ -17,6 +17,7 @@ import * as sns_subscriptions from 'aws-cdk-lib/aws-sns-subscriptions';
 import * as events from 'aws-cdk-lib/aws-events';
 import * as targets from 'aws-cdk-lib/aws-events-targets';
 import { StorageConstruct } from './constructs/StorageConstruct';
+import { MessagingConstruct } from './constructs/MessagingConstruct';
 
 interface DesProcessStackProps extends cdk.StackProps {
   bucketImagesName: string,
@@ -50,7 +51,8 @@ export class DesProcessStack extends cdk.Stack {
 
       /** Start SQS AND DynamoDB */
 
-      const queue = this.createQueue(suffixDeveloper);
+      const messaging = new MessagingConstruct(this, 'Messaging', { suffixDeveloper });
+      const queue = messaging.mainQueue;
       
       const storage = new StorageConstruct(this, 'Storage', { suffixDeveloper });
       const dynamoTable = storage.tableDes;
@@ -143,7 +145,7 @@ export class DesProcessStack extends cdk.Stack {
 
       /** Star SNS */
       //const snsSuccess = this.createSuccessSNS(LambdaExecutionSF, suffixDeveloper);
-      const snsFail = this.createFailSNS(LambdaExecutionSF, suffixDeveloper);
+      const snsFail = messaging.failTopic;
       /** End SNS */
 
       /** Star CloudWatch Alarms */
@@ -409,32 +411,8 @@ export class DesProcessStack extends cdk.Stack {
 
     /******************************************************/
     /******************************************************/
-    /*********** START SQS FUNCTIONS **********************/
+    /*********** START DYNAMODB FUNCTIONS *****************/
     /******************************************************/
-    /******************************************************/
-
-    private createQueue(suffixDeveloper: string){
-      const queuedlq = new sqs.Queue(this, `queue-des-dlq-fifo${suffixDeveloper}`, {
-        visibilityTimeout: cdk.Duration.seconds(300), 
-        queueName: `queue-des-dlq${suffixDeveloper}.fifo`, 
-        fifo: true,
-        contentBasedDeduplication: true,
-        retentionPeriod: cdk.Duration.days(14)
-      });
-  
-      return new sqs.Queue(this, `queue-des${suffixDeveloper}`, {
-         visibilityTimeout: cdk.Duration.seconds(300), 
-         queueName: `queue-des${suffixDeveloper}.fifo`, 
-         fifo: true,
-         deadLetterQueue: {
-          maxReceiveCount: 1,
-          queue: queuedlq
-        },
-        contentBasedDeduplication: true,
-        retentionPeriod: cdk.Duration.days(14)
-      });
-    }
-
     /******************************************************/
     /******************************************************/
     /*********** START DYNAMODB FUNCTIONS *****************/
