@@ -4,11 +4,11 @@
 - [x] Task: Create constructs directory structure 858591b
     - [x] Create directory `lib/constructs`
     - [x] Create directory `lib/constructs/lambdas`
-- [ ] Task: Extract Storage Resources (DynamoDB)
-    - [ ] Create `lib/constructs/StorageConstruct.ts`
-    - [ ] Move `createDynamoTable` and `createDynamoTableConnections` logic to `StorageConstruct`.
-    - [ ] Expose tables as public readonly properties.
-    - [ ] Update `DesProcessStack` to use `StorageConstruct`.
+- [x] Task: Extract Storage Resources (DynamoDB) b7d6a10
+    - [x] Create `lib/constructs/StorageConstruct.ts`
+    - [x] Move `createDynamoTable` and `createDynamoTableConnections` logic to `StorageConstruct`.
+    - [x] Expose tables as public readonly properties.
+    - [x] Update `DesProcessStack` to use `StorageConstruct`.
 - [ ] Task: Conductor - User Manual Verification 'Phase 1: Setup and Storage Extraction' (Protocol in workflow.md)
 
 ## Phase 2: Messaging and Queues Extraction
