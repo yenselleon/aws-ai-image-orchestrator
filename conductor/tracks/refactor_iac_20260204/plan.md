@@ -29,10 +29,10 @@
     - [x] Create `lib/constructs/lambdas/AiLambdas.ts`
     - [x] Move Rekognition, Bedrock, and other AI-related lambda creation logic.
     - [x] Update `DesProcessStack`.
-- [ ] Task: Extract WebSocket & Utility Lambdas
-    - [ ] Create `lib/constructs/lambdas/WebSocketLambdas.ts` or `UtilityLambdas.ts`.
-    - [ ] Move remaining lambdas (`createLambdaForGetStatus`, `createLambdaForConnectionWS`, etc.).
-    - [ ] Update `DesProcessStack`.
+- [x] Task: Extract WebSocket & Utility Lambdas 6c26b51
+    - [x] Create `lib/constructs/lambdas/WebSocketLambdas.ts` or `UtilityLambdas.ts`.
+    - [x] Move remaining lambdas (`createLambdaForGetStatus`, `createLambdaForConnectionWS`, etc.).
+    - [x] Update `DesProcessStack`.
 - [ ] Task: Conductor - User Manual Verification 'Phase 3: Lambda Functions Extraction' (Protocol in workflow.md)
 
 ## Phase 4: API Gateway Extraction
