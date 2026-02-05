@@ -19,6 +19,7 @@ import * as targets from 'aws-cdk-lib/aws-events-targets';
 import { StorageConstruct } from './constructs/StorageConstruct';
 import { MessagingConstruct } from './constructs/MessagingConstruct';
 import { CoreLambdas } from './constructs/lambdas/CoreLambdas';
+import { AiLambdas } from './constructs/lambdas/AiLambdas';
 
 interface DesProcessStackProps extends cdk.StackProps {
   bucketImagesName: string,
@@ -79,12 +80,20 @@ export class DesProcessStack extends cdk.Stack {
       const lambdaUpdateRow = coreLambdas.lambdaUpdateRow;
       const lambdaSendTask = coreLambdas.lambdaSendTask;
 
+      const aiLambdas = new AiLambdas(this, 'AiLambdas', {
+        cloudwatchPolicy: cloudwatch_create_log_groups,
+        suffixDeveloper: suffixDeveloper,
+        bucketImagesName: props.bucketImagesName,
+        bucketImagesPublicName: props.bucketImagesPublicName,
+        bucketDataName: props.bucketDataName
+      });
+
+      const lambdaProcessRekognition = aiLambdas.lambdaProcessRekognition;
+      const lambdaProcessData = aiLambdas.lambdaProcessData;
+      const LambdaIABedrock = aiLambdas.lambdaIABedrock;
+      const LambdaIABedrockContingencyPlan = aiLambdas.lambdaIABedrockContingencyPlan;
+
       // const auth = this.createLambdaApiAuthorizer(suffixDeveloper);
-      const lambdaProcessRekognition = this.createLambdaRekognitionProcess(props, cloudwatch_create_log_groups, suffixDeveloper);
-      const lambdaProcessData = this.createLambdaDataProcess(props, cloudwatch_create_log_groups, suffixDeveloper);
-      const LambdaIABedrock = this.createLambdaIABedrock(props, cloudwatch_create_log_groups, suffixDeveloper);
-      const LambdaIABedrockContingencyPlan = this.createLambdaIABedrockContingencyPlan(props, cloudwatch_create_log_groups, suffixDeveloper);
-      //const LambdaIA1 = this.createLambdaIA1(cloudwatch_create_log_groups, suffixDeveloper);
       //const LambdaIA2 = this.createLambdaIA2(props, cloudwatch_create_log_groups, suffixDeveloper);
       //const LambdaIA3 = this.createLambdaIA3(cloudwatch_create_log_groups, suffixDeveloper);
       //const LambdaIA4 = this.createLambdaIA4(cloudwatch_create_log_groups, suffixDeveloper);
@@ -577,151 +586,14 @@ export class DesProcessStack extends cdk.Stack {
       
     }
 
-    private createLambdaRekognitionProcess(props: DesProcessStackProps, cloudwatch: iam.PolicyStatement, suffixDeveloper: string){
-      /* 
-        //////////////////////////////////////
-        Star Lambda Process Image Rekognition 
-        /////////////////////////////////////
-      */
-  
-        const lambdaImageProcessRekognitionRole = new iam.Role(this, `lambda-role-process-rekognition-des-handler${suffixDeveloper}`, {
-          assumedBy: new iam.ServicePrincipal('lambda.amazonaws.com'),
-          roleName: `lambda-role-process-rekognition-des${suffixDeveloper}`,
-          description: 'Rol para función lambda para inicializar la deteccion de rostros con rekognition',
-          managedPolicies:[
-            iam.ManagedPolicy.fromAwsManagedPolicyName('AmazonRekognitionReadOnlyAccess'),
-            iam.ManagedPolicy.fromAwsManagedPolicyName('AmazonS3ReadOnlyAccess')
-          ]
-        });
     
-        const rekognition_process_image_policy = new iam.PolicyStatement({
-          effect: iam.Effect.ALLOW,
-          actions: [
-              "rekognition:DetectFaces",
-              "s3:ListBucket",
-              "s3:PutObject",
-              "s3:GetObject",
-              "s3-object-lambda:Get*",
-              "s3-object-lambda:List*",
-              "s3-object-lambda:List*",
-              "ssm:GetParameter", 
-              "ssm:GetParameters"
-          ],
-          resources: [
-            `arn:aws:s3:::${props.bucketImagesName}`,
-            `arn:aws:s3:::${props.bucketImagesName}/*`,
-          ]
-        });
-    
-        lambdaImageProcessRekognitionRole.addToPolicy(rekognition_process_image_policy);
-        lambdaImageProcessRekognitionRole.addToPolicy(cloudwatch);
-    
-        return new lambda.Function(this, `ProcessRekognitionDesHandler${suffixDeveloper}`, {
-          functionName: `ProcessRekognitionDes${suffixDeveloper}`,
-          runtime: lambda.Runtime.NODEJS_18_X,    // execution environment
-          code: lambda.Code.fromAsset('lambda/rekognition'),  // code loaded from "lambda" directory
-          handler: 'process-image-rekognition.handler',         // file is "upload-image", function is "handler"
-          role: lambdaImageProcessRekognitionRole,
-          environment: {
-            BUCKET_IMAGES_NAME: props.bucketImagesName
-          }
-        });
-    
-        /*
-          ////////////////////////////////// 
-          End Lambda Process Image Rekognition 
-          /////////////////////////////////
-        */
-  
-    }
-    
-    private createLambdaDataProcess(props: DesProcessStackProps, cloudwatch: iam.PolicyStatement, suffixDeveloper: string) {
-      /* Star Lambda Process Data */
-  
-      // // The objetive for this lambda is process data result 
-      // // of process picture with Rekognition and save in format parquet
-      // // onto S3 Bucket with a Glue Data Catalog
+        
 
-      /** Layers **/
-      //This layer contains the AWS Wrangler library for Python 3.9
-      const awswrangle_layer = lambda.LayerVersion.fromLayerVersionArn(
-        this,
-        `awsdatawrangler${suffixDeveloper}`,
-        "arn:aws:lambda:eu-west-1:336392948345:layer:AWSDataWrangler-Python39:5"
-      );
-    /** End Layers **/
-  
-      const lambdaProcessDataRole = new iam.Role(this, `lambda-role-process-data-des-handler${suffixDeveloper}`, {
-        assumedBy: new iam.ServicePrincipal('lambda.amazonaws.com'),
-        roleName: `lambda-role-process-data-des${suffixDeveloper}`,
-        description: 'Rol para función lambda que es utilizada para backend',
-      });
-  
-      const s3_inline_policy_data_put = new iam.PolicyStatement({
-        effect: iam.Effect.ALLOW,
-        actions: [
-            "s3:ListBucket",
-            "s3:PutObject",
-            "s3:DeleteObject"
-        ],
-        resources: [
-          `arn:aws:s3:::${props.bucketDataName}`,
-          `arn:aws:s3:::${props.bucketDataName}/*`
-        ]
-      });
+    
+        private createLambdaExecutionSF(stepFunction: sfn.StateMachine, queue: sqs.Queue, cloudwatch: iam.PolicyStatement, suffixDeveloper: string) {
 
-      const ssmPermission = new iam.PolicyStatement({
-        actions: [
-          "ssm:GetParameter", 
-          "ssm:GetParameters"
-        ],
-        effect: iam.Effect.ALLOW,
-        resources: ['*'],
-      })
-  
-      const glue_inline_policy_data_put = new iam.PolicyStatement({
-        effect: iam.Effect.ALLOW,
-        actions: [
-            "glue:GetTable",
-            "glue:CreateTable",
-            "glue:BatchCreatePartition"
-        ],
-        resources: [
-          `arn:aws:glue:${cdk.Stack.of(this).region}:${cdk.Stack.of(this).account}:catalog`,
-          `arn:aws:glue:${cdk.Stack.of(this).region}:${cdk.Stack.of(this).account}:database/des`,
-          `arn:aws:glue:${cdk.Stack.of(this).region}:${cdk.Stack.of(this).account}:database/des/*`,
-          `arn:aws:glue:${cdk.Stack.of(this).region}:${cdk.Stack.of(this).account}:table/des`,
-          `arn:aws:glue:${cdk.Stack.of(this).region}:${cdk.Stack.of(this).account}:table/des/*`
-        ]
-      });
-  
-      lambdaProcessDataRole.addToPolicy(s3_inline_policy_data_put);
-      lambdaProcessDataRole.addToPolicy(glue_inline_policy_data_put);
-      lambdaProcessDataRole.addToPolicy(cloudwatch);
-      lambdaProcessDataRole.addToPolicy(ssmPermission);
-  
-  
-      return new lambda.Function(this, `ProcessDataDesHandler${suffixDeveloper}`, {
-        functionName: `ProcessDataDes${suffixDeveloper}`,
-        runtime: lambda.Runtime.PYTHON_3_9,
-        code: lambda.Code.fromAsset('lambda/data'),
-        handler: 'lambda_function.lambda_handler',
-        role: lambdaProcessDataRole,
-        layers:[awswrangle_layer],
-        memorySize: 256,
-        timeout: cdk.Duration.minutes(1),
-        environment:{
-          "GLUE_DATABASE": "des",
-          "GLUE_TABLE": `data_des${suffixDeveloper.replace('-','_')}`,
-          "DESTINATION_BUCKET": props.bucketDataName,
-          "DESTINATION_PREFIX": `data_des${suffixDeveloper.replace('-','_')}`
-        }
-      });
-      /* End Lambda Process Data */
-  
-    }
-
-    private createLambdaExecutionSF(stepFunction: sfn.StateMachine, queue: sqs.Queue, cloudwatch: iam.PolicyStatement, suffixDeveloper: string) {
+    
+    
       /* Star Lambda Execute Step Function */
   
       // The objetive for this lambda is execute the 
@@ -866,156 +738,8 @@ export class DesProcessStack extends cdk.Stack {
       });     
     }
 
-    private createLambdaIABedrock(props: DesProcessStackProps, cloudwatch: iam.PolicyStatement, suffixDeveloper: string){
-
-      const lambdaIa1Role = new iam.Role(this, `lambda-role-ia-bedrock-des-handler${suffixDeveloper}`, {
-        assumedBy: new iam.ServicePrincipal('lambda.amazonaws.com'),
-        roleName: `lambda-role-ia-bedrock-des${suffixDeveloper}`,
-        description: 'Rol para función lambda que obtiene las Keys para el proceso de IA.',
-      });
-
-      //rol policy
-      const s3_inline_policy_data_put = new iam.PolicyStatement({
-        effect: iam.Effect.ALLOW,
-        actions: [
-            "s3:ListBucket",
-            "s3:PutObject",
-            "s3:GetObject"
-        ],
-        resources: [
-          `arn:aws:s3:::${props.bucketImagesName}`,
-          `arn:aws:s3:::${props.bucketImagesName}/*`,
-          `arn:aws:s3:::${props.bucketImagesPublicName}/`,
-          `arn:aws:s3:::${props.bucketImagesPublicName}/*`
-        ]
-      });
-
-      //bedrock rol policy
-      const bedrock_inline_policy_data_put = new iam.PolicyStatement({
-        effect: iam.Effect.ALLOW,
-        actions: [
-            "bedrock:*",
-        ],
-        resources: [
-          `*`,
-         
-        ]
-      });
-
-      const ssmPermission = new iam.PolicyStatement({
-        actions: [
-          "ssm:GetParameter", 
-          "ssm:GetParameters"
-        ],
-        effect: iam.Effect.ALLOW,
-        resources: ['*'],
-      })
     
-      lambdaIa1Role.addToPolicy(cloudwatch);
-      lambdaIa1Role.addToPolicy(ssmPermission);
-      lambdaIa1Role.addToPolicy(s3_inline_policy_data_put);
-      lambdaIa1Role.addToPolicy(bedrock_inline_policy_data_put);
-
-      const awspillow_layer = lambda.LayerVersion.fromLayerVersionArn(
-        this,
-        `awsPillow${suffixDeveloper}`,
-        "arn:aws:lambda:eu-west-1:770693421928:layer:Klayers-p312-Pillow:2"
-      );
-
-      return new lambda.Function(this, `IaBedrockDesHandler${suffixDeveloper}`, {
-        functionName: `IaBedrockDes${suffixDeveloper}`,
-        runtime: lambda.Runtime.PYTHON_3_12,
-        code: lambda.Code.fromAsset('lambda/api-process'),
-        handler: 'ia_bedrock.lambda_handler',
-        role: lambdaIa1Role,
-        timeout: cdk.Duration.seconds(80),
-        layers: [awspillow_layer],
-        environment: {
-          "PUBLIC_BUCKET": props.bucketImagesPublicName,
-          "REGION_NAME": "DES-2024-IA-BEDROCK-REGION-NAME",
-          "IDENTIFY": "DES-2024-IA-BEDROCK-IDENTIFY",
-          "PROMT": "DES-2024-IA-BEDROCK-PROMPT" 
-        },
-        logRetention: cdk.aws_logs.RetentionDays.ONE_WEEK
-      });
-
-    }
-
-    private createLambdaIABedrockContingencyPlan(props: DesProcessStackProps, cloudwatch: iam.PolicyStatement, suffixDeveloper: string){
-
-      const lambdaIa1Role = new iam.Role(this, `lambda-role-ia-bedrock-des-handler-contingency-plan${suffixDeveloper}`, {
-        assumedBy: new iam.ServicePrincipal('lambda.amazonaws.com'),
-        roleName: `lambda-role-ia-bedrock-des-contingency-plan${suffixDeveloper}`,
-        description: 'Rol para función lambda que obtiene las Keys para el proceso de IA.',
-      });
-
-      //rol policy
-      const s3_inline_policy_data_put = new iam.PolicyStatement({
-        effect: iam.Effect.ALLOW,
-        actions: [
-            "s3:ListBucket",
-            "s3:PutObject",
-            "s3:GetObject"
-        ],
-        resources: [
-          `arn:aws:s3:::${props.bucketImagesName}`,
-          `arn:aws:s3:::${props.bucketImagesName}/*`,
-          `arn:aws:s3:::${props.bucketImagesPublicName}/`,
-          `arn:aws:s3:::${props.bucketImagesPublicName}/*`
-        ]
-      });
-
-      //bedrock rol policy
-      const bedrock_inline_policy_data_put = new iam.PolicyStatement({
-        effect: iam.Effect.ALLOW,
-        actions: [
-            "bedrock:*",
-        ],
-        resources: [
-          `*`,
-         
-        ]
-      });
-
-      const ssmPermission = new iam.PolicyStatement({
-        actions: [
-          "ssm:GetParameter", 
-          "ssm:GetParameters"
-        ],
-        effect: iam.Effect.ALLOW,
-        resources: ['*'],
-      })
     
-      lambdaIa1Role.addToPolicy(cloudwatch);
-      lambdaIa1Role.addToPolicy(ssmPermission);
-      lambdaIa1Role.addToPolicy(s3_inline_policy_data_put);
-      lambdaIa1Role.addToPolicy(bedrock_inline_policy_data_put);
-
-      const awspillow_layer = lambda.LayerVersion.fromLayerVersionArn(
-        this,
-        `awsPillowBedrockDesContingencyPlan${suffixDeveloper}`,
-        "arn:aws:lambda:eu-west-1:770693421928:layer:Klayers-p312-Pillow:2"
-      );
-
-      return new lambda.Function(this, `IaBedrockDesContingencyPlanHandler${suffixDeveloper}`, {
-        functionName: `IaBedrockDesContingencyPlan${suffixDeveloper}`,
-        runtime: lambda.Runtime.PYTHON_3_12,
-        code: lambda.Code.fromAsset('lambda/api-process'),
-        handler: 'ia_bedrock_contingency_plan.lambda_handler',
-        role: lambdaIa1Role,
-        timeout: cdk.Duration.seconds(80),
-        layers: [awspillow_layer],
-        environment: {
-          "PUBLIC_BUCKET": props.bucketImagesPublicName,
-          "REGION_NAME": "DES-2024-IA-BEDROCK-REGION-NAME",
-          "IDENTIFY": "DES-2024-IA-BEDROCK-IDENTIFY",
-          "PROMT": "DES-2024-IA-BEDROCK-CONTINGENCY-PLAN-PROMPT" 
-        },
-        logRetention: cdk.aws_logs.RetentionDays.ONE_WEEK
-      });
-
-    }
-
     private createLambdaIA2(props: DesProcessStackProps, cloudwatch: iam.PolicyStatement, suffixDeveloper: string){
 
       const lambdaIa2Role = new iam.Role(this, `lambda-role-ia-2-des-handler${suffixDeveloper}`, {
