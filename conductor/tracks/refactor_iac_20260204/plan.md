@@ -47,13 +47,13 @@
     - [x] Update `DesProcessStack`.
 - [x] Task: Conductor - User Manual Verification 'Phase 4: API Gateway Extraction' (Protocol in workflow.md) 2902610
 
-## Phase 5: Workflow and Orchestration Extraction
+## Phase 5: Workflow and Orchestration Extraction [checkpoint: 79721df]
 - [x] Task: Extract Step Functions and EventBridge a1d8f94
     - [x] Create `lib/constructs/WorkflowConstruct.ts`
     - [x] Move `stateMachineDes`, `createLambdaExecutionSF`, and CloudWatch alarm logic.
     - [x] Move EventBridge rules.
     - [x] Update `DesProcessStack`.
-- [ ] Task: Conductor - User Manual Verification 'Phase 5: Workflow and Orchestration Extraction' (Protocol in workflow.md)
+- [x] Task: Conductor - User Manual Verification 'Phase 5: Workflow and Orchestration Extraction' (Protocol in workflow.md) 79721df
 
 ## Phase 6: Final Cleanup and Verification
 - [ ] Task: Final Code Cleanup
