@@ -22,6 +22,7 @@ import { CoreLambdas } from './constructs/lambdas/CoreLambdas';
 import { AiLambdas } from './constructs/lambdas/AiLambdas';
 import { UtilityLambdas } from './constructs/lambdas/UtilityLambdas';
 import { RestApiConstruct } from './constructs/RestApiConstruct';
+import { WebSocketApiConstruct } from './constructs/WebSocketApiConstruct';
 
 interface DesProcessStackProps extends cdk.StackProps {
   bucketImagesName: string,
@@ -114,9 +115,12 @@ export class DesProcessStack extends cdk.Stack {
       
       /** Start Apigateway Websocket */
       
-      
-      const WebSocketApi = this.createWebSocketApi(suffixDeveloper);
-      
+      const webSocketApiConstruct = new WebSocketApiConstruct(this, 'WebSocketApiConstruct', {
+        suffixDeveloper: suffixDeveloper
+      });
+
+      const WebSocketApi = webSocketApiConstruct.api;
+
       const utilityLambdas = new UtilityLambdas(this, 'UtilityLambdas', {
         tableDes: dynamoTable,
         tableConnections: connectionsTable,
@@ -133,31 +137,7 @@ export class DesProcessStack extends cdk.Stack {
       const lambdaDeleteConnections = utilityLambdas.lambdaDeleteConnections;
       const auth = utilityLambdas.authorizer;
 
-      const roleToinvokeLambdaWs = this.createPermissonToInvokeLambda(LambdaForStatus, lambdaConnectionsWs, lambdaDeleteConnections, suffixDeveloper);
-
-      const connectedIntegration = this.lambdaIntegrationWebSocket(WebSocketApi, lambdaConnectionsWs, suffixDeveloper, roleToinvokeLambdaWs,'connectedIntegracion');
-
-      const defaultIntegration = this.lambdaIntegrationWebSocket(WebSocketApi, LambdaForStatus, suffixDeveloper, roleToinvokeLambdaWs, 'defaultIntegracion');
-
-      const disconnectIntegration = this.lambdaIntegrationWebSocket(WebSocketApi, lambdaDeleteConnections, suffixDeveloper, roleToinvokeLambdaWs, 'disconnectIntegracion');
-
-
-
-      const deployment = this.createDeploymentForWebSocket(WebSocketApi, suffixDeveloper);
-
-      //Routes websocket
-
-      const connectRoute = this.createRouteToConnect(WebSocketApi, connectedIntegration, suffixDeveloper);
-
-      const defaultRoute = this.createRouteToDefault(WebSocketApi, defaultIntegration, suffixDeveloper);
-
-      const disconnectRoute = this.createRouteToDisconnect(WebSocketApi, disconnectIntegration, suffixDeveloper)
-
-      deployment.node.addDependency(connectRoute);
-      deployment.node.addDependency(disconnectRoute);
-      deployment.node.addDependency(defaultRoute);
-
-      this.createStageInWebSocketApi(WebSocketApi, deployment, suffixDeveloper);
+      webSocketApiConstruct.addRoutes(LambdaForStatus, lambdaConnectionsWs, lambdaDeleteConnections, suffixDeveloper);
 
       /** End Apigateway Websocket */
 
@@ -201,84 +181,11 @@ export class DesProcessStack extends cdk.Stack {
     /******************************************************/
     /******************************************************/
 
-    private createWebSocketApi(suffixDeveloper: string){
-      return new apigatewayv2.CfnApi(this, `WebSocketApiV1${suffixDeveloper}`, {
-        name:`WebSocketApiV1${suffixDeveloper}`,
-        protocolType: `WEBSOCKET`,
-        routeSelectionExpression: '$request.body.action',
-        });
-    }
-
-    private lambdaIntegrationWebSocket( websocketApi: any, websocketHandler: lambda.IFunction, suffixDeveloper: string,  role: iam.Role, name:string){
-      return  new apigatewayv2.CfnIntegration(this, `${name}${suffixDeveloper}`, {
-        apiId: websocketApi.ref,
-        integrationType: 'AWS_PROXY',
-        integrationUri: `arn:${cdk.Aws.PARTITION}:apigateway:${cdk.Aws.REGION}:lambda:path/2015-03-31/functions/${websocketHandler.functionArn}/invocations`,
-        credentialsArn: role.roleArn,
-        });
-    }
-
-    private createDeploymentForWebSocket(websocketApi: any, suffixDeveloper: string){
-      return new apigatewayv2.CfnDeployment(this, `Deployment${suffixDeveloper}`, {
-        apiId: websocketApi.ref,
-        });
-    }
-
-    private createRouteToConnect(websocketApi: any , websocketIntegration: any, suffixDeveloper: string){
-      return new apigatewayv2.CfnRoute(this, `ConnectRoute${suffixDeveloper}`, {
-        apiId: websocketApi.ref,
-        routeKey: "$connect",
-        target: `integrations/${websocketIntegration.ref}`,
-        });
-    }
-
-    private createRouteToDisconnect(websocketApi: any , websocketIntegration: any, suffixDeveloper: string){
-      return new apigatewayv2.CfnRoute(this, `DisconnectRoute${suffixDeveloper}`, {
-        apiId: websocketApi.ref,
-        routeKey: "$disconnect",
-        target: `integrations/${websocketIntegration.ref}`,
-        });
-    }
-
-    private createRouteToDefault(websocketApi: any , websocketIntegration: any, suffixDeveloper: string){
-     return  new apigatewayv2.CfnRoute(this, `DefaultRoute${suffixDeveloper}`, {
-        apiId: websocketApi.ref,
-        routeKey: 'DEFAULT',
-        target: `integrations/${websocketIntegration.ref}`,
-        });
-    }
-
-    private createStageInWebSocketApi(websocketApi: any , deployment: any, suffixDeveloper: string){
-      return new apigatewayv2.CfnStage(this, `WebSocketStage${suffixDeveloper}`, {
-         apiId: websocketApi.ref,
-         deploymentId: deployment.ref,
-         stageName: 'dev',
-         autoDeploy: true,
-         });
-     }
-
-    private createPermissonToInvokeLambda(connected: lambda.IFunction,  broadcast: lambda.IFunction, disconnected: lambda.IFunction, suffixDeveloper: string,) {
-
-      const role = new iam.Role(this, `apigateway-role-ws-invoke-lambda${suffixDeveloper}`, {
-        assumedBy: new iam.ServicePrincipal("apigateway.amazonaws.com"),
-        roleName: `apigateway-role-ws-invoke-lambda${suffixDeveloper}`,
-        description: 'Rol para función que el websocket pueda invocar las lambdas.'
-      })
-
-      role.addToPolicy(
-        new iam.PolicyStatement({
-          effect: iam.Effect.ALLOW,
-          actions: ['lambda:InvokeFunction'],
-          resources: [
-            connected.functionArn,
-            disconnected.functionArn,
-            broadcast.functionArn
-          ]
-        }))
-
-      return role;
-
-    };
+    /******************************************************/
+    /******************************************************/
+    /*********** START STATE MACHINE **********************/
+    /******************************************************/
+    /******************************************************/
 
      
 
