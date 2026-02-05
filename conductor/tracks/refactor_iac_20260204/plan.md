@@ -20,11 +20,11 @@
 - [x] Task: Conductor - User Manual Verification 'Phase 2: Messaging and Queues Extraction' (Protocol in workflow.md) 03f197d
 
 ## Phase 3: Lambda Functions Extraction
-- [ ] Task: Extract Core Business Lambdas
-    - [ ] Create `lib/constructs/lambdas/CoreLambdas.ts`
-    - [ ] Move `createLambdaRegistry`, `createLambdaVerifyToken`, `createLambdaUpdateRow`, `createLambdaSendTask` to `CoreLambdas`.
-    - [ ] Ensure proper dependency injection (Tables, Queues, Roles).
-    - [ ] Update `DesProcessStack`.
+- [x] Task: Extract Core Business Lambdas b13f5a8
+    - [x] Create `lib/constructs/lambdas/CoreLambdas.ts`
+    - [x] Move `createLambdaRegistry`, `createLambdaVerifyToken`, `createLambdaUpdateRow`, `createLambdaSendTask` to `CoreLambdas`.
+    - [x] Ensure proper dependency injection (Tables, Queues, Roles).
+    - [x] Update `DesProcessStack`.
 - [ ] Task: Extract AI/ML Lambdas
     - [ ] Create `lib/constructs/lambdas/AiLambdas.ts`
     - [ ] Move Rekognition, Bedrock, and other AI-related lambda creation logic.
