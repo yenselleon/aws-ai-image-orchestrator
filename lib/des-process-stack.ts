@@ -18,6 +18,7 @@ import * as events from 'aws-cdk-lib/aws-events';
 import * as targets from 'aws-cdk-lib/aws-events-targets';
 import { StorageConstruct } from './constructs/StorageConstruct';
 import { MessagingConstruct } from './constructs/MessagingConstruct';
+import { CoreLambdas } from './constructs/lambdas/CoreLambdas';
 
 interface DesProcessStackProps extends cdk.StackProps {
   bucketImagesName: string,
@@ -63,10 +64,21 @@ export class DesProcessStack extends cdk.Stack {
 
       /** Start Lambda Functions */
 
-      const lambdaRegistry = this.createLambdaRegistry(dynamoTable, cloudwatch_create_log_groups, arn_role_ses, suffixDeveloper);
-      const lambdaVerifyToken = this.createLambdaVerifyToken(dynamoTable, cloudwatch_create_log_groups, suffixDeveloper);
-      const lambdaUpdateRow = this.createLambdaUpdateRow(dynamoTable, cloudwatch_create_log_groups, suffixDeveloper);
-      const lambdaSendTask = this.createLambdaSendTask(props, queue, dynamoTable, cloudwatch_create_log_groups, suffixDeveloper);
+      const coreLambdas = new CoreLambdas(this, 'CoreLambdas', {
+        table: dynamoTable,
+        queue: queue,
+        cloudwatchPolicy: cloudwatch_create_log_groups,
+        arnRoleSes: arn_role_ses,
+        suffixDeveloper: suffixDeveloper,
+        bucketImagesName: props.bucketImagesName,
+        bucketImagesPublicName: props.bucketImagesPublicName
+      });
+
+      const lambdaRegistry = coreLambdas.lambdaRegistry;
+      const lambdaVerifyToken = coreLambdas.lambdaVerifyToken;
+      const lambdaUpdateRow = coreLambdas.lambdaUpdateRow;
+      const lambdaSendTask = coreLambdas.lambdaSendTask;
+
       // const auth = this.createLambdaApiAuthorizer(suffixDeveloper);
       const lambdaProcessRekognition = this.createLambdaRekognitionProcess(props, cloudwatch_create_log_groups, suffixDeveloper);
       const lambdaProcessData = this.createLambdaDataProcess(props, cloudwatch_create_log_groups, suffixDeveloper);
@@ -447,217 +459,6 @@ export class DesProcessStack extends cdk.Stack {
     /*********** START LAMBDA FUNCTIONS *******************/
     /******************************************************/
     /******************************************************/
-
-    private createLambdaRegistry(table: dynamodb.Table, cloudwatch: iam.PolicyStatement, arn_role_ses: string, suffixDeveloper: string){
-
-      const lambdaRegistryRole = new iam.Role(this, `lambda-role-registry-des-handler${suffixDeveloper}`, {
-        assumedBy: new iam.ServicePrincipal('lambda.amazonaws.com'),
-        roleName: `lambda-role-registry-des${suffixDeveloper}`,
-        description: 'Rol para función lambda que registra usuarios en DynamoDB.',
-        inlinePolicies: {
-          'AllowAssumeRoleAndSESSendEmailAndDynamoDB': new iam.PolicyDocument({
-            statements: [
-              new iam.PolicyStatement({
-                sid: 'AllowAssumeRole',
-                effect: iam.Effect.ALLOW,
-                actions: ['sts:AssumeRole'],
-                resources: [arn_role_ses]
-              }),
-              new iam.PolicyStatement({
-                sid: 'AllowSESSendEmail',
-                effect: iam.Effect.ALLOW,
-                actions: ['ses:SendEmail'],
-                resources: ['*']
-              }),
-              new iam.PolicyStatement({
-                sid: 'AllowDynamoDBActions',
-                effect: iam.Effect.ALLOW,
-                actions: ['dynamodb:PutItem', 'dynamodb:Query', 'dynamodb:Scan', 'dynamodb:GetItem', 'dynamodb:BatchGetItem'],
-                resources: [`${table.tableArn}`, `${table.tableArn}/*`]
-              })
-            ]
-          })
-        }
-      });
-
-      const ssmPermission = new iam.PolicyStatement({
-        actions: [
-          "ssm:GetParameter", 
-          "ssm:GetParameters"
-        ],
-        effect: iam.Effect.ALLOW,
-        resources: ['*'],
-      });
-
-      lambdaRegistryRole.addToPolicy(cloudwatch);
-      lambdaRegistryRole.addToPolicy(ssmPermission);
-  
-  
-      return new lambda.Function(this, `RegistryDesHandler${suffixDeveloper}`, {
-        functionName: `RegistryDes${suffixDeveloper}`,
-        runtime: lambda.Runtime.PYTHON_3_9,
-        code: lambda.Code.fromAsset('lambda/api-process'),
-        handler: 'registry.lambda_handler',
-        role: lambdaRegistryRole,
-        timeout: cdk.Duration.seconds(20),
-        environment:{
-          "TABLE_NAME": table.tableName,
-          "ROLE_SES": "DES-2023-ROLE-SES"
-        },
-        logRetention: cdk.aws_logs.RetentionDays.ONE_WEEK
-      });
-
-    }
-
-    private createLambdaVerifyToken(table: dynamodb.Table, cloudwatch: iam.PolicyStatement, suffixDeveloper: string){
-
-      const lambdaVerifyTokenRole = new iam.Role(this, `lambda-role-verify-token-des-handler${suffixDeveloper}`, {
-        assumedBy: new iam.ServicePrincipal('lambda.amazonaws.com'),
-        roleName: `lambda-role-verify-token-des${suffixDeveloper}`,
-        description: 'Rol para función lambda que verifica token de usuario en dynamodb.',
-      });
-  
-      const dynamo_put_item_policy = new iam.PolicyStatement({
-        effect: iam.Effect.ALLOW,
-        actions:[
-          'dynamodb:PutItem','dynamodb:Query', 'dynamodb:Scan', 'dynamodb:GetItem', 'dynamodb:BatchGetItem'
-        ],
-        resources:[
-            `${table.tableArn}`,
-            `${table.tableArn}/*`
-        ]
-      });
-  
-      lambdaVerifyTokenRole.addToPolicy(dynamo_put_item_policy);
-      lambdaVerifyTokenRole.addToPolicy(cloudwatch);
-  
-  
-      return new lambda.Function(this, `VerifyTokenDesHandler${suffixDeveloper}`, {
-        functionName: `VerifyTokenDes${suffixDeveloper}`,
-        runtime: lambda.Runtime.PYTHON_3_9,
-        code: lambda.Code.fromAsset('lambda/api-process'),
-        handler: 'verify_token.lambda_handler',
-        role: lambdaVerifyTokenRole,
-        timeout: cdk.Duration.seconds(20),
-        environment:{
-          "TABLE_NAME": table.tableName
-        },
-        logRetention: cdk.aws_logs.RetentionDays.ONE_WEEK
-      });
-
-    }
-
-    private createLambdaUpdateRow(table: dynamodb.Table, cloudwatch: iam.PolicyStatement, suffixDeveloper: string){
-
-      const lambdaUpdateRowRole = new iam.Role(this, `lambda-role-update-row-des-handler${suffixDeveloper}`, {
-        assumedBy: new iam.ServicePrincipal('lambda.amazonaws.com'),
-        roleName: `lambda-role-update-row-des${suffixDeveloper}`,
-        description: 'Rol para función lambda que actualiza el registro en dynamodb.',
-      });
-  
-      const dynamo_put_item_policy = new iam.PolicyStatement({
-        effect: iam.Effect.ALLOW,
-        actions:[
-          'dynamodb:PutItem','dynamodb:Query', 'dynamodb:Scan', 'dynamodb:GetItem', 'dynamodb:BatchGetItem'
-        ],
-        resources:[
-            `${table.tableArn}`,
-            `${table.tableArn}/*`
-        ]
-      });
-  
-      lambdaUpdateRowRole.addToPolicy(dynamo_put_item_policy);
-      lambdaUpdateRowRole.addToPolicy(cloudwatch);
-  
-  
-      return new lambda.Function(this, `UpdateRowDesHandler${suffixDeveloper}`, {
-        functionName: `UpdateRowDes${suffixDeveloper}`,
-        runtime: lambda.Runtime.PYTHON_3_9,
-        code: lambda.Code.fromAsset('lambda/api-process'),
-        handler: 'update_row.lambda_handler',
-        role: lambdaUpdateRowRole,
-        timeout: cdk.Duration.seconds(20),
-        environment:{
-          "TABLE_NAME": table.tableName
-        },
-        logRetention: cdk.aws_logs.RetentionDays.ONE_WEEK
-      });
-
-    }
-
-    private createLambdaSendTask(props: DesProcessStackProps, queue: sqs.Queue, table: dynamodb.Table, cloudwatch: iam.PolicyStatement, suffixDeveloper: string){
-
-      const lambdaSendTaskRole = new iam.Role(this, `lambda-role-send-task-des-handler${suffixDeveloper}`, {
-        assumedBy: new iam.ServicePrincipal('lambda.amazonaws.com'),
-        roleName: `lambda-role-send-task-des${suffixDeveloper}`,
-        description: 'Rol para función lambda que envía las ejecuciones de las fotos.',
-      });
-  
-      const dynamo_put_item_policy = new iam.PolicyStatement({
-        effect: iam.Effect.ALLOW,
-        actions:[
-          'dynamodb:PutItem','dynamodb:Query', 'dynamodb:Scan', 'dynamodb:GetItem', 'dynamodb:BatchGetItem'
-        ],
-        resources:[
-            `${table.tableArn}`,
-            `${table.tableArn}/*`
-        ]
-      });
-
-      const sqs_put_item_policy = new iam.PolicyStatement({
-        effect:iam.Effect.ALLOW,
-        actions:[
-            'sqs:SendMessage'
-        ],
-        resources:[
-            `${queue.queueArn}`
-        ]
-      });
-
-      const ssmPermission = new iam.PolicyStatement({
-        actions: [
-          "ssm:GetParameter", 
-          "ssm:GetParameters"
-        ],
-        effect: iam.Effect.ALLOW,
-        resources: ['*'],
-      });
-
-      const s3_inline_policy_data_put = new iam.PolicyStatement({
-        effect: iam.Effect.ALLOW,
-        actions: [
-            "s3:*"
-        ],
-        resources: [
-          `arn:aws:s3:::${props.bucketImagesName}`,
-          `arn:aws:s3:::${props.bucketImagesName}/*`,
-          `arn:aws:s3:::${props.bucketImagesPublicName}`,
-          `arn:aws:s3:::${props.bucketImagesPublicName}/*`
-        ]
-      });
-  
-      lambdaSendTaskRole.addToPolicy(dynamo_put_item_policy);
-      lambdaSendTaskRole.addToPolicy(sqs_put_item_policy);
-      lambdaSendTaskRole.addToPolicy(ssmPermission);
-      lambdaSendTaskRole.addToPolicy(s3_inline_policy_data_put);
-      lambdaSendTaskRole.addToPolicy(cloudwatch);
-  
-  
-      return new lambda.Function(this, `SendTaskDesHandler${suffixDeveloper}`, {
-        functionName: `SendTaskDes${suffixDeveloper}`,
-        runtime: lambda.Runtime.PYTHON_3_9,
-        code: lambda.Code.fromAsset('lambda/api-process'),
-        handler: 'send_task.lambda_handler',
-        role: lambdaSendTaskRole,
-        timeout: cdk.Duration.seconds(20),
-        environment:{
-          "TABLE_NAME": table.tableName,
-          "QUEUE_URL": queue.queueUrl
-        },
-        logRetention: cdk.aws_logs.RetentionDays.ONE_WEEK
-      });
-
-    }
 
     private createLambdaApiAuthorizer(suffixDeveloper: string){
 
