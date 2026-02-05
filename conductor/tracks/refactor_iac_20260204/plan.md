@@ -25,10 +25,10 @@
     - [x] Move `createLambdaRegistry`, `createLambdaVerifyToken`, `createLambdaUpdateRow`, `createLambdaSendTask` to `CoreLambdas`.
     - [x] Ensure proper dependency injection (Tables, Queues, Roles).
     - [x] Update `DesProcessStack`.
-- [ ] Task: Extract AI/ML Lambdas
-    - [ ] Create `lib/constructs/lambdas/AiLambdas.ts`
-    - [ ] Move Rekognition, Bedrock, and other AI-related lambda creation logic.
-    - [ ] Update `DesProcessStack`.
+- [x] Task: Extract AI/ML Lambdas 039dfc4
+    - [x] Create `lib/constructs/lambdas/AiLambdas.ts`
+    - [x] Move Rekognition, Bedrock, and other AI-related lambda creation logic.
+    - [x] Update `DesProcessStack`.
 - [ ] Task: Extract WebSocket & Utility Lambdas
     - [ ] Create `lib/constructs/lambdas/WebSocketLambdas.ts` or `UtilityLambdas.ts`.
     - [ ] Move remaining lambdas (`createLambdaForGetStatus`, `createLambdaForConnectionWS`, etc.).
