@@ -35,7 +35,7 @@
     - [x] Update `DesProcessStack`.
 - [x] Task: Conductor - User Manual Verification 'Phase 3: Lambda Functions Extraction' (Protocol in workflow.md) 10aac21
 
-## Phase 4: API Gateway Extraction
+## Phase 4: API Gateway Extraction [checkpoint: 2902610]
 - [x] Task: Extract REST API Gateway 5d8a304
     - [x] Create `lib/constructs/RestApiConstruct.ts`
     - [x] Move `createAPIGatewayPhotos`, `createS3Integration`, `addS3Endpoint`, `addMethodApiLambda` logic.
@@ -45,7 +45,7 @@
     - [x] Create `lib/constructs/WebSocketApiConstruct.ts`
     - [x] Move WebSocket creation, integration, routes, and deployment logic.
     - [x] Update `DesProcessStack`.
-- [ ] Task: Conductor - User Manual Verification 'Phase 4: API Gateway Extraction' (Protocol in workflow.md)
+- [x] Task: Conductor - User Manual Verification 'Phase 4: API Gateway Extraction' (Protocol in workflow.md) 2902610
 
 ## Phase 5: Workflow and Orchestration Extraction
 - [ ] Task: Extract Step Functions and EventBridge
