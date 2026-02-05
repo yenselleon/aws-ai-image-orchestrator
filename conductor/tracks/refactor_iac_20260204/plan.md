@@ -36,11 +36,11 @@
 - [x] Task: Conductor - User Manual Verification 'Phase 3: Lambda Functions Extraction' (Protocol in workflow.md) 10aac21
 
 ## Phase 4: API Gateway Extraction
-- [ ] Task: Extract REST API Gateway
-    - [ ] Create `lib/constructs/RestApiConstruct.ts`
-    - [ ] Move `createAPIGatewayPhotos`, `createS3Integration`, `addS3Endpoint`, `addMethodApiLambda` logic.
-    - [ ] Accept Lambdas as props.
-    - [ ] Update `DesProcessStack`.
+- [x] Task: Extract REST API Gateway 5d8a304
+    - [x] Create `lib/constructs/RestApiConstruct.ts`
+    - [x] Move `createAPIGatewayPhotos`, `createS3Integration`, `addS3Endpoint`, `addMethodApiLambda` logic.
+    - [x] Accept Lambdas as props.
+    - [x] Update `DesProcessStack`.
 - [ ] Task: Extract WebSocket API Gateway
     - [ ] Create `lib/constructs/WebSocketApiConstruct.ts`
     - [ ] Move WebSocket creation, integration, routes, and deployment logic.
