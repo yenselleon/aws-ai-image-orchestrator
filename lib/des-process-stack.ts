@@ -23,6 +23,7 @@ import { AiLambdas } from './constructs/lambdas/AiLambdas';
 import { UtilityLambdas } from './constructs/lambdas/UtilityLambdas';
 import { RestApiConstruct } from './constructs/RestApiConstruct';
 import { WebSocketApiConstruct } from './constructs/WebSocketApiConstruct';
+import { WorkflowConstruct } from './constructs/WorkflowConstruct';
 
 interface DesProcessStackProps extends cdk.StackProps {
   bucketImagesName: string,
@@ -145,21 +146,34 @@ export class DesProcessStack extends cdk.Stack {
       // cdk.Tags.of(this).add("suffixDeveloper", suffixDeveloper);
 
       /** Start Step Function */
-      const stateMachine = this.stateMachineDes(suffixDeveloper, lambdaProcessRekognition, lambdaProcessData, lambdaUpdateRow, LambdaIABedrock, LambdaIABedrockContingencyPlan, LambdaSavePhoto, LambdaErrorPhoto, LambdaForStatus);
+      new WorkflowConstruct(this, 'Workflow', {
+        suffixDeveloper: suffixDeveloper,
+        lambdaProcessRekognition: lambdaProcessRekognition,
+        lambdaProcessData: lambdaProcessData,
+        lambdaUpdateRow: lambdaUpdateRow,
+        lambdaIABedrock: LambdaIABedrock,
+        lambdaIABedrockContingencyPlan: LambdaIABedrockContingencyPlan,
+        lambdaSavePhoto: LambdaSavePhoto,
+        lambdaErrorPhoto: LambdaErrorPhoto,
+        lambdaForStatus: LambdaForStatus,
+        queue: queue,
+        snsFail: messaging.failTopic,
+        cloudwatchPolicy: cloudwatch_create_log_groups
+      });
       /** End Step Function */
       
       /** Start Lambda with SQS Trigger */
-      const LambdaExecutionSF = this.createLambdaExecutionSF(stateMachine, queue, cloudwatch_create_log_groups, suffixDeveloper);
+      // const LambdaExecutionSF = this.createLambdaExecutionSF(stateMachine, queue, cloudwatch_create_log_groups, suffixDeveloper);
       /** End Lambda with SQS Trigger */
 
       /** Star SNS */
       //const snsSuccess = this.createSuccessSNS(LambdaExecutionSF, suffixDeveloper);
-      const snsFail = messaging.failTopic;
+      // const snsFail = this.createFailSNS(LambdaExecutionSF, suffixDeveloper);
       /** End SNS */
 
       /** Star CloudWatch Alarms */
       //this.createSuccessMetric(stateMachine, snsSuccess, suffixDeveloper);
-      this.createFailMetric(stateMachine, snsFail, suffixDeveloper);
+      // this.createFailMetric(stateMachine, snsFail, suffixDeveloper);
       /** End CloudWatch Alarms */
 
       LambdaForStatus.addEventSource(new lambdaEventSources.DynamoEventSource(dynamoTable, {
@@ -168,8 +182,8 @@ export class DesProcessStack extends cdk.Stack {
       }));
 
       /** Star EventBridge */
-      this.createEventBridgeSf(LambdaExecutionSF, suffixDeveloper);
-      this.createEventBridgeSocket(LambdaForStatus, suffixDeveloper);
+      // this.createEventBridgeSf(LambdaExecutionSF, suffixDeveloper);
+      // this.createEventBridgeSocket(LambdaForStatus, suffixDeveloper);
       /** End EventBridge */
 
     }
@@ -432,340 +446,6 @@ export class DesProcessStack extends cdk.Stack {
 
     }
 
-    /******************************************************/
-    /******************************************************/
-    /*********** START STATE MACHINE **********************/
-    /******************************************************/
-    /******************************************************/
-
-    private stateMachineDes(suffixDeveloper: string, lambdaProcessRekognition: lambda.Function, lambdaProcessData: lambda.Function, lambdaUpdateRow: lambda.Function, LambdaIABedrock: lambda.Function, LambdaIABedrockContingencyPlan: lambda.Function,LambdaSavePhoto: lambda.Function, LambdaErrorPhoto: lambda.Function, LambdaForStatus: lambda.Function) {
-      const stateMachineRole = new iam.Role(this, `state-machine-role-des-handler${suffixDeveloper}`, {
-          assumedBy: new iam.ServicePrincipal('states.amazonaws.com'),
-          roleName: `statemachine-role-des-handler${suffixDeveloper}`,
-          managedPolicies: [
-              iam.ManagedPolicy.fromAwsManagedPolicyName('AWSLambda_FullAccess')
-          ]
-      });
-
-      const passRekognitionProcess1= new sfn.Pass(this, `Agregar datos de paso 1${suffixDeveloper}`, {
-      result: sfn.Result.fromObject({
-          process_id: 1,
-          process_description: "Procesando en AWS Rekognition"
-        }),
-        resultPath: '$.change',
-      });
-
-      const updateRekognitionProcess2 = new tasks.LambdaInvoke(this, `Actualizar registro a id 1${suffixDeveloper}`, {
-        lambdaFunction: lambdaUpdateRow,
-        inputPath: "$",
-        outputPath: "$",
-        resultPath: "$",
-      });
-  
-      const applyRekognitionProcess3 = new tasks.LambdaInvoke(this,`Procesando imagen${suffixDeveloper}`, {
-        lambdaFunction: lambdaProcessRekognition,
-        inputPath: "$.Payload",
-        outputPath: "$.Payload.body",
-        resultPath: "$",   
-      });
-
-      const choiceRekognitionProcess4 = new sfn.Choice(this, `¿Rekognition detectó personas${suffixDeveloper}?`);
-
-      
-      const waitRekognitionProcess4 = new sfn.Wait(this, `Espera Rekognition${suffixDeveloper}`, {
-        time: sfn.WaitTime.duration(cdk.Duration.seconds(5))
-      });
-      
-      choiceRekognitionProcess4.when(sfn.Condition.numberGreaterThan('$.persons_number', 0), waitRekognitionProcess4);
-
-      const applyErrorPhotoProcess4 = new tasks.LambdaInvoke(this, `Notificar error en foto${suffixDeveloper}`, {
-        lambdaFunction: LambdaErrorPhoto,
-        inputPath: "$",
-        outputPath: "$",
-        resultPath: "$",
-      });
-      choiceRekognitionProcess4.otherwise(applyErrorPhotoProcess4);
-      
-      const passAnalyticsProcess5= new sfn.Pass(this, `Agregar datos de paso 2${suffixDeveloper}`, {
-        result: sfn.Result.fromObject({
-          process_id: 2,
-          process_description: "Subiendo datos a DB analítica"
-        }),
-        resultPath: '$.change',
-      });
-  
-      const updateAnalyticsProcess6 = new tasks.LambdaInvoke(this, `Actualizar registro a id 2${suffixDeveloper}`, {
-        lambdaFunction: lambdaUpdateRow,
-        inputPath: "$",
-        outputPath: "$",
-        resultPath: "$",
-      });
-
-      const applyAnalyticsProcess7 = new tasks.LambdaInvoke(this,`Procesando datos${suffixDeveloper}`, {
-        lambdaFunction: lambdaProcessData,
-        inputPath: "$.Payload",
-        outputPath: "$.Payload.body",
-        resultPath: "$",   
-      });
-  
-      const waitConvertImage8 = new sfn.Wait(this, `Espera datos${suffixDeveloper}`, {
-        time: sfn.WaitTime.duration(cdk.Duration.seconds(5))
-      });
-
-      const passImageIaProcess9= new sfn.Pass(this, `Agregar datos de paso 3${suffixDeveloper}`, {
-        result: sfn.Result.fromObject({
-          process_id: 3,
-          process_description: "Generando super heroe"
-        }),
-        resultPath: '$.change',
-      });
-
-      const updateAnalyticsProcess10 = new tasks.LambdaInvoke(this, `Actualizar registro a id 3${suffixDeveloper}`, {
-        lambdaFunction: lambdaUpdateRow,
-        inputPath: "$",
-        outputPath: "$",
-        resultPath: "$",
-      });
-
-      
-
-      const applyIA1Process11 = new tasks.LambdaInvoke(this,`Inicio procesamiento imagen por IA Bedrock${suffixDeveloper}`, {
-        lambdaFunction: LambdaIABedrock,
-        inputPath: "$.Payload",
-        outputPath: "$",
-        resultPath: "$",   
-      });
-
-      
-      applyIA1Process11.addRetry({
-        backoffRate: 4,
-        maxAttempts: 2,
-        maxDelay: cdk.Duration.seconds(5),
-        jitterStrategy: sfn.JitterType.FULL,
-      })
-      
-      const choiceIa1Process12 = new sfn.Choice(this, `¿Error en procesamiento de imagen por Bedrock IA${suffixDeveloper}?`);
-      
-      
-      
-      // const waitReintentar14 = new sfn.Wait(this, `Reintento cartoon Bedrock${suffixDeveloper}`, {
-      //   time: sfn.WaitTime.duration(cdk.Duration.seconds(5))
-      // });
-      
-      const applyIAContingencyPlanProcess11 = new tasks.LambdaInvoke(this,`Inicio procesamiento imagen por IA Bedrock Contingecy Plan${suffixDeveloper}`, {
-        lambdaFunction: LambdaIABedrockContingencyPlan,
-        inputPath: "$.Payload",
-        outputPath: "$",
-        resultPath: "$",   
-      });
-
-
-      const Fail = new sfn.Fail(this, `fail-${suffixDeveloper}`, {
-        error: 'WorkflowFailure',
-        cause: "Something went wrong",
-      });
-
-      //waitReintentar14.next(Fail);
-      choiceIa1Process12.otherwise(applyIAContingencyPlanProcess11);
-      
-      
-      const choiceIa4Process20 = new sfn.Choice(this, `¿Esta lista la imagen${suffixDeveloper}?`);
-      //choiceIa4Process19.when(sfn.Condition.numberEquals('$.Payload.statusCode', 200), choiceIa4Process20);
-      //choiceIa4Process19.otherwise(waitReintentar14);
-      
-      
-      /* const waitReintentar21 = new sfn.Wait(this, `Espera imagen${suffixDeveloper}`, {
-        time: sfn.WaitTime.duration(cdk.Duration.seconds(5))
-      }); */
-      /* choiceIa4Process20.when(sfn.Condition.numberEquals('$.Payload.continue', 1), waitReintentar21);
-      waitReintentar21.next(applyIA3Process18); */
-      
-      const passSaveImageProcess22_1= new sfn.Pass(this, `Filtrar Body paso 4${suffixDeveloper}`, {
-        outputPath: "$.Payload.body",
-      });
-
-      applyIAContingencyPlanProcess11.next(passSaveImageProcess22_1); //Descomentar para ciclo infinito
-
-      choiceIa1Process12.when(sfn.Condition.numberEquals('$.Payload.statusCode', 200), passSaveImageProcess22_1);
-
-      choiceIa4Process20.otherwise(passSaveImageProcess22_1);
-
-      const passSaveImageProcess22_2= new sfn.Pass(this, `Agregar datos de paso 4${suffixDeveloper}`, {
-        result: sfn.Result.fromObject({
-          process_id: 4,
-          process_description: "Enviendo imagen de super heroe"
-        }),
-        resultPath: '$.change',
-      });
-      passSaveImageProcess22_1.next(passSaveImageProcess22_2);
-
-      const updateSaveImageProcess23 = new tasks.LambdaInvoke(this, `Actualizar registro a id 4${suffixDeveloper}`, {
-        lambdaFunction: lambdaUpdateRow,
-        inputPath: "$",
-        outputPath: "$",
-        resultPath: "$",
-      });
-      passSaveImageProcess22_2.next(updateSaveImageProcess23);
-
-      const SavePhotoProcess22 = new tasks.LambdaInvoke(this,`Proceso Save images${suffixDeveloper}`, {
-        lambdaFunction: LambdaSavePhoto,
-        inputPath: "$.Payload",
-        resultPath: "$",   
-      });
-      updateSaveImageProcess23.next(SavePhotoProcess22);
-      // choiceIa4Process20.otherwise(SavePhotoProcess22);
-
-      const passFinishProcess23_1= new sfn.Pass(this, `Filtrar Body paso 5${suffixDeveloper}`, {
-        outputPath: "$.Payload",
-      });
-      SavePhotoProcess22.next(passFinishProcess23_1);
-
-      const passFinishProcess23 = new sfn.Pass(this, `Agregar datos de paso 5${suffixDeveloper}`, {
-        result: sfn.Result.fromObject({
-          process_id: 5,
-          process_description: "Finalizado"
-        }),
-        resultPath: '$.change',
-      });
-      passFinishProcess23_1.next(passFinishProcess23);
-
-      const updateFinishProcess24 = new tasks.LambdaInvoke(this, `Actualizar registro a id 5${suffixDeveloper}`, {
-        lambdaFunction: lambdaUpdateRow,
-        inputPath: "$",
-        outputPath: "$",
-        resultPath: "$",
-      });
-      passFinishProcess23.next(updateFinishProcess24);
-
-      const executeSocket = new tasks.LambdaInvoke(this, `Ejecutar Socket${suffixDeveloper}`, {
-        lambdaFunction: LambdaForStatus,
-        inputPath: "$",
-        outputPath: "$",
-        resultPath: "$",
-      });
-      updateFinishProcess24.next(executeSocket);
-      //LambdaForStatus
-
-      waitRekognitionProcess4
-      .next(passAnalyticsProcess5)
-      .next(updateAnalyticsProcess6)
-      .next(applyAnalyticsProcess7)
-      .next(waitConvertImage8)
-      .next(passImageIaProcess9)
-      .next(updateAnalyticsProcess10)
-      .next(applyIA1Process11)
-      .next(choiceIa1Process12)
-      
-  
-      return new sfn.StateMachine(this, `state-machine-des${suffixDeveloper}`, {
-        stateMachineType: sfn.StateMachineType.STANDARD,
-        stateMachineName: `state-machine-des${suffixDeveloper}`,
-        role: stateMachineRole,
-        definition: passRekognitionProcess1
-        .next(updateRekognitionProcess2)
-        .next(applyRekognitionProcess3)
-        .next(choiceRekognitionProcess4)
-        // .next(waitRekognitionProcess4)
-        // .next(passAnalyticsProcess5)
-        // .next(updateAnalyticsProcess6)
-        // .next(applyAnalyticsProcess7)
-        // .next(waitConvertImage8)
-        // .next(passImageIaProcess9)
-        // .next(updateAnalyticsProcess10)
-        // .next(applyIA1Process11)
-        // .next(choiceIa1Process12)
-      });  
     }
 
-    /******************************************************/
-    /******************************************************/
-    /******************* START SNS ************************/
-    /******************************************************/
-    /******************************************************/
-
-    private createSuccessSNS(lambda: lambda.Function, suffixDeveloper: string){
-      const topic = new sns.Topic(this, `sns-topic-des-success-${suffixDeveloper}`,{
-        displayName: `Tópico SNS para ejecuciones correctas`,
-        topicName: `sns-topic-des-success-${suffixDeveloper}`
-      });
-      topic.addSubscription(new sns_subscriptions.LambdaSubscription(lambda));
-
-      return topic;
-    }
-
-    private createFailSNS(lambda: lambda.Function, suffixDeveloper: string){
-      const topic = new sns.Topic(this, `sns-topic-des-fail-${suffixDeveloper}`,{
-        displayName: `Tópico SNS para ejecuciones erroneas`,
-        topicName: `sns-topic-des-fail-${suffixDeveloper}`
-      });
-
-      //topic.addSubscription(new sns_subscriptions.LambdaSubscription(lambda));
-      topic.addSubscription(new sns_subscriptions.EmailSubscription('daquino@initiumsoft.com'));
-
-      return topic;
-    }
-
-    /******************************************************/
-    /******************************************************/
-    /*********** START ALARMS CLOUDWATCH ******************/
-    /******************************************************/
-    /******************************************************/
-
-    private createSuccessMetric(StepFunction: sfn.StateMachine, snsSuccess: sns.Topic, suffixDeveloper: string){
-      // Crea la alarma de CloudWatch
-      const alarm = new cloudwatch.Alarm(this, `StepFunctionDesSuccessAlarm${suffixDeveloper}`, {
-        metric: StepFunction.metricSucceeded(),
-        alarmName: `StepFunctionDesSuccessAlarm${suffixDeveloper}`,
-        threshold: 1, // Ejemplo: activar la alarma si hay al menos 1 ejecución fallida
-        evaluationPeriods: 1, // Evaluar durante un solo período para activar la alarma
-        comparisonOperator: cloudwatch.ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD,
-        alarmDescription: 'La Step Function ha tenido ejecuciones correctas',
-      });
-      alarm.addAlarmAction(new cloudwatchActions.SnsAction(snsSuccess));
-
-    }
-
-    private createFailMetric(StepFunction: sfn.StateMachine, snsFail: sns.Topic, suffixDeveloper: string){
-      // Crea la alarma de CloudWatch
-      const alarm = new cloudwatch.Alarm(this, `StepFunctionDesFailAlarm${suffixDeveloper}`, {
-        metric: StepFunction.metricFailed(),
-        alarmName: `StepFunctionDesFailAlarm${suffixDeveloper}`,
-        threshold: 1, // Ejemplo: activar la alarma si hay al menos 1 ejecución fallida
-        evaluationPeriods: 1, // Evaluar durante un solo período para activar la alarma
-        comparisonOperator: cloudwatch.ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD,
-        alarmDescription: 'La Step Function ha tenido ejecuciones fallidas',
-      });
-      alarm.addAlarmAction(new cloudwatchActions.SnsAction(snsFail));
-    }
-
-    /******************************************************/
-    /******************************************************/
-    /*********** START EventBridge ************************/
-    /******************************************************/
-    /******************************************************/
-    private createEventBridgeSf(lambda: lambda.Function, suffixDeveloper: string){
-      const rule = new events.Rule(
-        this,
-        `des-EventBridgeSf${suffixDeveloper}`, {
-        ruleName: `des-EventBridgeSf${suffixDeveloper}`,
-        enabled: true,
-        schedule: events.Schedule.cron({minute: '*'}),
-        description: `Regla encargada de inicializar el proceso cada minuto`
-      });
-      rule.addTarget(new targets.LambdaFunction(lambda, {event: events.RuleTargetInput.fromObject({})}));
-    }
-
-    private createEventBridgeSocket(lambda: lambda.Function, suffixDeveloper: string){
-
-      const rule = new events.Rule(
-        this,
-        `des-EventBridgeSocket${suffixDeveloper}`, {
-        ruleName: `des-EventBridgeSocket${suffixDeveloper}`,
-        enabled: true,
-        schedule: events.Schedule.cron({minute: '*/5'}),
-        description: `Regla encargada de inicializar el proceso cada minuto`
-      });
-      rule.addTarget(new targets.LambdaFunction(lambda, {event: events.RuleTargetInput.fromObject({})}));
-
-    }
-}
+    
