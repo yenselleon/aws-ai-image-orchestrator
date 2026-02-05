@@ -19,7 +19,7 @@
     - [x] Update `DesProcessStack` to use `MessagingConstruct`.
 - [x] Task: Conductor - User Manual Verification 'Phase 2: Messaging and Queues Extraction' (Protocol in workflow.md) 03f197d
 
-## Phase 3: Lambda Functions Extraction
+## Phase 3: Lambda Functions Extraction [checkpoint: 10aac21]
 - [x] Task: Extract Core Business Lambdas b13f5a8
     - [x] Create `lib/constructs/lambdas/CoreLambdas.ts`
     - [x] Move `createLambdaRegistry`, `createLambdaVerifyToken`, `createLambdaUpdateRow`, `createLambdaSendTask` to `CoreLambdas`.
@@ -33,7 +33,7 @@
     - [x] Create `lib/constructs/lambdas/WebSocketLambdas.ts` or `UtilityLambdas.ts`.
     - [x] Move remaining lambdas (`createLambdaForGetStatus`, `createLambdaForConnectionWS`, etc.).
     - [x] Update `DesProcessStack`.
-- [ ] Task: Conductor - User Manual Verification 'Phase 3: Lambda Functions Extraction' (Protocol in workflow.md)
+- [x] Task: Conductor - User Manual Verification 'Phase 3: Lambda Functions Extraction' (Protocol in workflow.md) 10aac21
 
 ## Phase 4: API Gateway Extraction
 - [ ] Task: Extract REST API Gateway
