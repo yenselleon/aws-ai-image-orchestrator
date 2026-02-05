@@ -1,6 +1,6 @@
 # Implementation Plan - Refactor IaC
 
-## Phase 1: Setup and Storage Extraction
+## Phase 1: Setup and Storage Extraction [checkpoint: 64499be]
 - [x] Task: Create constructs directory structure 858591b
     - [x] Create directory `lib/constructs`
     - [x] Create directory `lib/constructs/lambdas`
@@ -9,7 +9,7 @@
     - [x] Move `createDynamoTable` and `createDynamoTableConnections` logic to `StorageConstruct`.
     - [x] Expose tables as public readonly properties.
     - [x] Update `DesProcessStack` to use `StorageConstruct`.
-- [ ] Task: Conductor - User Manual Verification 'Phase 1: Setup and Storage Extraction' (Protocol in workflow.md)
+- [x] Task: Conductor - User Manual Verification 'Phase 1: Setup and Storage Extraction' (Protocol in workflow.md) 64499be
 
 ## Phase 2: Messaging and Queues Extraction
 - [ ] Task: Extract Messaging Resources (SQS, SNS)
