@@ -16,6 +16,7 @@ import * as sns from 'aws-cdk-lib/aws-sns';
 import * as sns_subscriptions from 'aws-cdk-lib/aws-sns-subscriptions';
 import * as events from 'aws-cdk-lib/aws-events';
 import * as targets from 'aws-cdk-lib/aws-events-targets';
+import { StorageConstruct } from './constructs/StorageConstruct';
 
 interface DesProcessStackProps extends cdk.StackProps {
   bucketImagesName: string,
@@ -50,8 +51,10 @@ export class DesProcessStack extends cdk.Stack {
       /** Start SQS AND DynamoDB */
 
       const queue = this.createQueue(suffixDeveloper);
-      const dynamoTable = this.createDynamoTable(suffixDeveloper);
-      const connectionsTable = this.createDynamoTableConnections(suffixDeveloper);
+      
+      const storage = new StorageConstruct(this, 'Storage', { suffixDeveloper });
+      const dynamoTable = storage.tableDes;
+      const connectionsTable = storage.tableConnections;
       
 
       /** End SQS and DynamoDB */
@@ -1622,7 +1625,7 @@ export class DesProcessStack extends cdk.Stack {
       });
 
 
-      const Fail = new sfn.Fail(this, 'Fail', {
+      const Fail = new sfn.Fail(this, `fail-${suffixDeveloper}`, {
         error: 'WorkflowFailure',
         cause: "Something went wrong",
       });
