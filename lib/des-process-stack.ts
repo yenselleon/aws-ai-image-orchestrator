@@ -21,6 +21,7 @@ import { MessagingConstruct } from './constructs/MessagingConstruct';
 import { CoreLambdas } from './constructs/lambdas/CoreLambdas';
 import { AiLambdas } from './constructs/lambdas/AiLambdas';
 import { UtilityLambdas } from './constructs/lambdas/UtilityLambdas';
+import { RestApiConstruct } from './constructs/RestApiConstruct';
 
 interface DesProcessStackProps extends cdk.StackProps {
   bucketImagesName: string,
@@ -99,13 +100,14 @@ export class DesProcessStack extends cdk.Stack {
       
       /** Start Apigateway Rest */
       
-      const apiGatewayPhotos = this.createAPIGatewayPhotos(suffixDeveloper);
-      const s3Integration = this.createS3Integration(props.bucketImagesName, suffixDeveloper);
-      this.addS3Endpoint(apiGatewayPhotos, s3Integration);
-      
-      // this.addMethodApiLambda(apiGatewayPhotos, 'registry', 'POST', lambdaRegistry, auth, suffixDeveloper);
-      // this.addMethodApiLambda(apiGatewayPhotos, 'verify', 'POST', lambdaVerifyToken, auth, suffixDeveloper);
-      this.addMethodApiLambda(apiGatewayPhotos, 'send', 'POST', lambdaSendTask,  suffixDeveloper);
+      const restApi = new RestApiConstruct(this, 'RestApi', {
+        bucketImagesName: props.bucketImagesName,
+        suffixDeveloper: suffixDeveloper,
+        lambdaSendTask: lambdaSendTask,
+        authorizer: auth
+      });
+
+      const apiGatewayPhotos = restApi.api;
       
       /** End Apigateway Rest */
       
@@ -198,162 +200,6 @@ export class DesProcessStack extends cdk.Stack {
     /*********** START APIGATEWAY FUNCTIONS ***************/
     /******************************************************/
     /******************************************************/
-    
-    private createAPIGatewayPhotos(suffixDeveloper: string) {
-
-      return new apigateway.RestApi(this, `des-api-project${suffixDeveloper}`, {
-        restApiName: `Api proyecto DES ${suffixDeveloper}`,
-        binaryMediaTypes:["image/*"],
-        // endpointTypes: [apigateway.EndpointType.REGIONAL]
-      });
-    }
-  
-    private createS3Integration(bucketImageName: string, suffixDeveloper: string) {
-
-      const executeRole = new iam.Role(this, `api-gateway-s3-assume-role${suffixDeveloper}`, {
-        assumedBy: new iam.ServicePrincipal("apigateway.amazonaws.com"),
-        roleName: `API-Gateway-S3-Integration-Role${suffixDeveloper}`,
-      });
-  
-      executeRole.addToPolicy(
-        new iam.PolicyStatement({
-          actions: [
-            's3:PutObject',
-            "s3:ListBucket",
-            "s3:DeleteObject"
-          ],
-          resources: [
-            `arn:aws:s3:::${bucketImageName}`,
-            `arn:aws:s3:::${bucketImageName}/*`
-          ],
-        })
-      );
-  
-      executeRole.addToPolicy(
-        new iam.PolicyStatement({
-          actions: ['lambda:*'],
-         resources: [`*`],
-        })
-      );
-
-      return new apigateway.AwsIntegration({
-        service: "s3",
-        integrationHttpMethod: "PUT",
-        path: `${bucketImageName}/{folder}/{key}`,
-        options: {
-          credentialsRole: executeRole,
-          integrationResponses: [
-            {
-              statusCode: "200",
-            },
-          ],
-          requestParameters: {
-            "integration.request.path.folder": "method.request.path.folder",
-            "integration.request.path.key": "method.request.path.key",
-          }
-        }
-      });
-    }
-    
-    private addS3Endpoint(apiGateway: apigateway.RestApi, s3Integration: apigateway.AwsIntegration){
-      const resource = apiGateway.root
-          .addResource("assets")
-          .addResource("{folder}")
-          .addResource("{key}");
-      
-      resource.addMethod('OPTIONS', new apigateway.MockIntegration({
-        integrationResponses: [{
-          statusCode: '200',
-          responseParameters: {
-            'method.response.header.Access-Control-Allow-Headers': "'Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token'",
-            'method.response.header.Access-Control-Allow-Origin': "'*'",
-            'method.response.header.Access-Control-Allow-Methods': "'OPTIONS,PUT'",
-          },
-        }],
-        passthroughBehavior: apigateway.PassthroughBehavior.NEVER,
-        requestTemplates: {
-          "application/json": "{ \"statusCode\": 200 }"
-        }
-      }), 
-      {
-        methodResponses: [{
-          statusCode: '200',
-          responseParameters: {
-            'method.response.header.Access-Control-Allow-Headers': true,
-            'method.response.header.Access-Control-Allow-Origin': true,
-            'method.response.header.Access-Control-Allow-Methods': true,
-          },
-        }]
-      }
-    );
-
-      resource.addMethod("PUT", s3Integration, {
-          // authorizer: auth,
-          methodResponses: [
-              {
-                  statusCode: "200",
-                  responseParameters: {
-                      'method.response.header.Access-Control-Allow-Origin': true,
-                      // 'method.response.header.Access-Control-Allow-Headers': true,
-                      // 'method.response.header.Access-Control-Allow-Methods': true,
-                  }
-              },
-          ],
-          requestParameters: {
-              "method.request.path.folder": true,
-              "method.request.path.key": true,
-              "method.request.header.Content-Type": true,
-          }
-      });
-      // resource.addCorsPreflight({
-      //   allowOrigins: apigateway.Cors.ALL_ORIGINS,
-      //   allowHeaders: apigateway.Cors.DEFAULT_HEADERS,
-      //   allowMethods: apigateway.Cors.ALL_METHODS
-      // })
-    }
-
-    private addMethodApiLambda(api: apigateway.RestApi, resourceString: string, method: string, lambdaFunction: lambda.Function,  suffixDeveloper: string){
-      const resource = api.root.addResource(resourceString);
-
-      resource.addMethod('OPTIONS', new apigateway.MockIntegration({
-        integrationResponses: [{
-          statusCode: '200',
-          responseParameters: {
-            'method.response.header.Access-Control-Allow-Headers': "'Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token'",
-            'method.response.header.Access-Control-Allow-Origin': "'*'",
-            'method.response.header.Access-Control-Allow-Methods': "'OPTIONS,POST'",
-          },
-        }],
-        passthroughBehavior: apigateway.PassthroughBehavior.NEVER,
-        requestTemplates: {
-          "application/json": "{ \"statusCode\": 200 }"
-        }
-      }), {
-        methodResponses: [{
-          statusCode: '200',
-          responseParameters: {
-            'method.response.header.Access-Control-Allow-Headers': true,
-            'method.response.header.Access-Control-Allow-Origin': true,
-            'method.response.header.Access-Control-Allow-Methods': true,
-          },
-        }]
-      });
-      
-      const lambdaIntegration = new apigateway.LambdaIntegration(lambdaFunction, {
-        proxy: true,
-      });
-      
-      resource.addMethod(method, lambdaIntegration, 
-        // {authorizer: auth}
-      );
-
-      // resource.addCorsPreflight({
-      //   allowOrigins: apigateway.Cors.ALL_ORIGINS,
-      //   allowHeaders: apigateway.Cors.DEFAULT_HEADERS,
-      //   allowMethods: apigateway.Cors.ALL_METHODS
-      // })
-
-    }
 
     private createWebSocketApi(suffixDeveloper: string){
       return new apigatewayv2.CfnApi(this, `WebSocketApiV1${suffixDeveloper}`, {
