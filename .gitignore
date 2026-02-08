@@ -13,3 +13,6 @@ cabreu-stack.ts
 developers-stage.ts
 cognito-stack-daquino.ts
 *.p8
+
+conductor/
+
